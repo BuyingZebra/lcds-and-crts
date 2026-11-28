@@ -1,0 +1,42 @@
+name: Tests
+
+on:
+  push:
+    branches: [main, 'setup/**', 'feature/**']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  unit:
+    name: Physics, content and app checks
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Run the tests
+        run: node --test tests/*.test.mjs
+
+  browser:
+    name: GPU physics and app in a browser
+    # Slow on a software GPU, so it runs on request (Actions tab, Run workflow)
+    # or when a commit message contains [browser].
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[browser]')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install Playwright
+        run: python -m pip install 'playwright==1.55.0'
+      - name: Check GPU physics, screens and the Info tab
+        env:
+          USE_CHROME: '1'
+        run: python tests/test_browser.py

@@ -1,3 +1,143 @@
 # LCDs and CRTs
 
 Physically based simulations of real LCDs and CRTs in the browser, built from datasheets, measurements and published research.
+
+Each screen is rebuilt from how the real one formed its image: the drive voltage, the liquid crystal or phosphor, the glass, the reflector, the room light. Colours and behaviour come from data and physics, not from filters or effects. Every number is labelled as measured, derived or assumed, here, in the profile and on the app's Info tab. An estimate is never presented as a measurement.
+
+**Open it:** https://buyingzebra.github.io/lcds-and-crts/ (installable; works offline after the first visit).
+
+## Screens
+
+| Screen | What it is |
+|---|---|
+| **DMG-01 LCD screen** | The Nintendo DMG-01's reflective STN panel: four shades, slow crystal, reflector shadow, lens and glare. Content arrives as vector shapes in the panel's four drive levels, so edges stay clean at any size. |
+| **P39 Phosphor CRT screen** | The IBM 5151 monochrome monitor's long-persistence green phosphor (P39) with a real 350-line raster. |
+
+The DMG-01 LCD screen's Info tab also runs **the original panel**: the same DMG-01 physics on the real 160 × 144 cells with the gaps between them, shown under the default settings and with no controls.
+
+### Principles
+
+- **Accuracy over invention.** Where a choice is between what looks logical and what is accurate to the hardware of its time, the hardware wins, decided by evidence (data, physics, photos and videos of real units).
+- **Content is designed beforehand** in the screen's own values. The screen takes it as given: no interpretation, rounding or redrawing. Anything outside the screen's values is refused with a message.
+- **Only the device's real controls** change the picture (the DMG-01's contrast wheel and LCD power; the 5151's brightness and contrast knobs). The room (light angle, direction, lamp size, temperature) is under *Surroundings*.
+- **Clean at any zoom**, including pinch zoom.
+
+## Content
+
+Both screens show the same vector **test card** (`content/test-card.svg`, made by `tools/vector_test_cards.py`): curves, arcs, rings 0.1–0.8 mm wide, hairlines down to 0.05 mm, both fill rules, a hole, overlaps, 1.6 mm text, and a Siemens star turning once every 12 s so moving edges show each screen's response. Every paint is one of the four drive greys (255, 170, 85, 0). `test-card-off-palette.svg` is the same card with a fifth grey and a gradient: the DMG-01 LCD screen must refuse it, and does.
+
+- The DMG-01 LCD screen draws the shapes directly on the GPU (`vector/`).
+- The P39 screen takes a picture, as its TTL video did: the card is painted in its four greys on a canvas (`content/scenes.js paintScene`) and read back as the monitor's four signal levels.
+- The cell screen shows a blinking square until art is drawn for its 160 × 144 cells.
+
+## DMG-01 LCD screen
+
+`panels/dmg-01/` (the panel: data and physics shared by both DMG-01 screens), `screens/dmg-01-lcd/` (the vector screen), `profiles/dmg-01-stn.json`.
+
+The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-display-lab) (Apache-2.0, copyright 2026 JohnnySun; see `third_party/retro-display-lab/NOTICE`). `tools/dmg01_profile.mjs` copies the values from a checkout without changing them and records each source file's SHA-256; `tools/dmg01_wheel.mjs` then re-solves the contrast wheel finely with the source's own solver (about 9 minutes).
+
+**How the image forms.** Each point of the panel carries a liquid-crystal director coordinate. Once per DMG frame (59.7275 Hz) it drifts toward the state its drive level holds, by Retro Display Lab's tables from a Frank–Oseen/Ericksen–Leslie reduction of a 1/144-duty passive matrix. Room light crosses the crystal twice (in, off the reflector behind the rear glass, and out), so under angled light a shape shades the area beside it: the reflector shadow, from refraction through the rear glass, not an effect added on top. The eye sees the light averaged across each frame, so moving edges smear and fade.
+
+**Measured and derived**
+- **Colours.** BGB's DMG reality samples, photographed under colour-accurate light and corrected with a ColorChecker to true colour and brightness: #759833, #588f51, #3b7560, #2e615a, and #948a04 with the LCD disabled ([BGB](https://bgb.bircd.org/reality/)). The solver decides each crystal state and its brightness; the colour is BGB's measured path at that brightness (lighter than white toward the LCD-disabled colour, darker than black as black dimmed). A colour fit using the solver's own hue was tried in v0.32.0 and withdrawn: it invented lime and navy that no photo of a real DMG shows.
+- **Response.** About 150 ms per change in shown brightness at 25 °C, matched to the era's published STN figures (Sharp 1997 and Hitachi 1996: 300 ms rise plus fall; Sharp LM32019T: 190/210 ms). No DMG panel has been timed with instruments; the source's tables alone give about 70–91 ms.
+- **Contrast wheel** ×0.85 to ×1.08 drive, solved every 0.01. The range is a rough reading (−11 V and −14 V at the wheel's ends on a faulty unit, −13 V for good contrast on another; the board's negative supply is a nominal −18 V). Turned down, the picture fades to the LCD-disabled colour, as BGB describes the real wheel; turned up, every shade darkens while they stay distinct.
+- **Two resting states.** Below ×1.00 some shades can rest relaxed or part-switched; the solver's free energy picks the stable one, and the other fades.
+- **Temperature** 10–30 °C (the source's range), Arrhenius viscosity, 3800 K.
+- **Sticking.** Under a dark drive, ions charge (about 2 minutes) and release slowly (about 40 minutes), leaving a faint image.
+- **Not added, by the source's own physics:** passive-matrix crosstalk (about 0.01 shade on a healthy panel, invisible).
+
+**Assumed, and labelled in the app**
+- Temporary resting states fade with τ = 0.3 s (the middle of 0.1–1 s published for metastable twisted textures, US 6,867,836).
+- Rear glass 1.1 mm with a 0.18 mm polarizer (the DMG's are unpublished; 1.1 mm is the thickest common small-STN glass). It sets the shadow's size: about 0.3 mm at the default 19° light.
+- Screen lens 1.0 mm acrylic (n 1.49), 1.0 mm above the LCD, frame printed underneath. Glare from three surfaces: about 11 % straight on.
+- Reflector grain: value noise on a 0.118 mm lattice, ±3.9 % read as the peak, from the Brick Boy developer's photo measurements ([Time Extension, 2026](https://www.timeextension.com/news/2026/08/the-most-gorgeous-game-boy-emulation-ive-ever-seen-brick-boy-goes-the-extra-mile-to-copy-the-consoles-nostalgic-display)).
+- Lens condition *Used*: seeded cleaning swirls, pocket and careless-use scratches, digs, micro-scratches and a scuff, sized from published measurements of scratched clear plastics; counts and lengths assumed (matched to a photo of a used Game Boy Pocket lens).
+- LCD power: relaxation to the unpowered colour with time constants from the source's clearing and darkening times.
+
+**Vector input.** Any SVG in, behaviour and colour out. Every paint must be one of the greys 255, 170, 85 or 0 at full opacity; each is looked up to its drive level, never rounded. Anything else (another grey, a colour, a gradient, partial opacity, text not converted to outlines, `<use>`, clipping, masks, dashes) is refused with the reasons shown. Shapes are drawn on the GPU at up to 4 × 4 points per screen pixel; every point keeps its own 16-bit crystal state, so a moving edge leaves each point its own history. One ion charge per pixel.
+
+## The original panel (Info tab)
+
+`screens/dmg-01-cells/` and `app/cells.js`. The same DMG-01 panel model (`panels/dmg-01/`), laid out as the real panel was:
+
+| | Value | Status |
+|---|---|---|
+| Cells | 160 × 144 on 47 × 43 mm | Manufacturer (Nintendo) |
+| Pitch | 0.294 × 0.299 mm | Derived from the above |
+| Aperture | 0.875 of the pitch on each axis, gap about 37 µm | Derived from BGB's idealised close-up drawing, via Retro Display Lab; no scaled photo of a real panel found |
+| Gaps | Carry no drive, so they show the LCD-disabled colour, on or off | BGB |
+| Cell colour | The measured colours are averages over a cell and its gaps; a cell's own colour is the average with the gaps' share taken out | Derived. With gaps this wide the darkest shades' red cannot balance (it would go below zero), so it is held at zero and those areas average slightly lighter than measured: a sign the 0.875 fill may be too small |
+
+It has no controls. It runs under `app/defaults.js`, never under a visitor's settings: moving a control on the DMG-01 LCD screen changes nothing here, while an improved default reaches both screens.
+
+**Not yet researched:** row-by-row scan timing (the whole panel switches each frame at once) and how sharp the cell edges look through the glass and lens.
+
+## P39 Phosphor CRT screen
+
+`screens/crt/` with `profiles/crt-5151-p39.json`, built by `tools/crt_p39.py` (NumPy and SciPy, about 3 minutes).
+
+**How the image forms.** The beam sweeps 370 lines per frame at the MDA's 18.432 kHz, 49.82 Hz, with 350 visible (IBM BIOS 6845 parameters, 16.257 MHz dot clock). Along each line the signal is continuous: no pixels. Video carries 2/3 of the luminance and intensity 1/3, giving four levels. Each line lands with a Gaussian spot, integrated over each display pixel. Each point answers the beam with P39's impulse response, stepped exactly as the beam passes; the eye sees the light averaged over one refresh. Light trapped in the faceplate lands 18 mm and more away as a faint halo. Room light reflects off the phosphor behind the tinted glass and off the etched, curved front.
+
+| Quantity | Value | Source |
+|---|---|---|
+| Monitor | 11.5 in, 90°, P39, 50 Hz, 350 lines, TTL video + intensity, etched face | Wikipedia (IBM 5151); IBM RT PC manual |
+| P39 | Zn₂SiO₄:Mn,As, 525 nm, x 0.205 y 0.715, persistence "long" | Philips T16 data book 1987; Jüstel, *CRT Phosphors* |
+| Mn²⁺ decay | exponential, 10 % at 20 ms (P1, same centre and host) | Jankowiak |
+| Trap release | bimolecular recombination | Robbins et al. (IBM), J. Electrochem. Soc. 1985 |
+| Flicker | ripple ratio 0.370 at 30 Hz | US 4,315,190, table 1 |
+| Spot | σ = 77 µm (1300 lines over 201 mm) | Philips M31-336/338/350 |
+| Faceplate | ~50 % transmission, n = 1.52 | Philips T16 1987 |
+| Etched front | gloss 69, specular 0.014, rms roughness 75 nm | Nuijs & Horikx, *Applied Optics* 33 (1994) 4058 |
+| Face curvature | 510 mm radius | Philips M31 data sheet |
+| Spot growth | line width ∝ current^0.288 at 45 V cut-off | Philips T16 Fig. 5, traced into `tools/philips-m31-line-width.json` |
+
+**Derived.** The afterglow, g(t) = 1/t₀ / (1 + t/t₀)², with t₀ = 26.9 ms solved from the measured ripple: 10 % at 106 ms, inside JEDEC's "long" class as an independent check. No published P39 decay curve was found; a measured one would replace this model.
+
+**Assumed:** the 5151's tube behaves like the Philips 31 cm 90° tube; faceplate 10 mm; phosphor reflectance 0.5; full-drive luminance 68.5 cd/m²; room 300 lux; spherical face; eye 600 mm away.
+
+**Not modelled:** corner softening, picture bulge, retrace lines, burn-in.
+
+**Controls:** Brightness (a uniform beam, which makes the raster visible) and Contrast (video gain).
+
+## Defaults
+
+`app/defaults.js` is the one place every setting starts from: the room (light 19° from straight on, from 307°, a 15° lamp, 25 °C, reflector shadow on, lens in the box, LCD on) and each device's knob positions. *Reset settings* returns to it. A test checks that every default lies within its control's range and that the cell screen follows these values.
+
+## Code layout
+
+```
+index.html, sw.js, manifest.webmanifest   the page and its offline worker
+app/        the app: screens on offer, defaults, controls, Info tab, cell view, diagnostics
+panels/     each physical panel's data and physics, shared by its screens (dmg-01/)
+screens/    each screen's renderer: dmg-01-lcd/, dmg-01-cells/, crt/ (+ contract.js)
+optics/     the room: light direction, glare, bezel shadow, lens scratches, colour stripes
+vector/     SVG in, exact geometry, GPU drawing
+gpu/        WebGL2 plumbing and shared GLSL
+content/    the test cards and how they are placed
+profiles/   each screen's numbers (JSON), built by tools/
+tools/      the profile builders (Node and Python)
+research/   DMG-01 research notes and report, every value with its source and reliability
+tests/      node tests (physics, content, app) and browser checks (GPU = model)
+third_party/retro-display-lab/   licence and notice for the DMG-01 data
+```
+
+Each screen's JavaScript model is the reference; its GPU shaders are checked against it in a real browser.
+
+## Tests and releases
+
+- `node --test tests/*.test.mjs`: physics, content, defaults, service worker asset list and version. Runs on every push.
+- `python tests/test_browser.py` (Playwright, Chrome): every GPU pass against its model, the renderer contract, the cell screen, and an app smoke test. Runs on request in GitHub Actions (or with `[browser]` in a commit message).
+- A release bumps the version in `sw.js`, `index.html` and `app/main.js` together (a test checks they match) and lists every shipped file in `sw.js`.
+
+The Info tab's **Copy report** button produces a plain-text diagnostic report (device, graphics card, settings, frame timings) for bug reports.
+
+## History
+
+This project continues the *Vector LCD* experiment in [nl_offline](https://github.com/BuyingZebra/nl_offline) (up to v0.36.0), which also holds earlier screens and their research: a reflective TN panel, the Game Boy Color, P3 amber and Commodore 1084S CRTs and the Vectrex.
+
+## Credits and licence
+
+DMG-01 physics and data: [Retro Display Lab](https://github.com/JohnnySun/retro-display-lab) by JohnnySun, Apache-2.0 (`third_party/retro-display-lab/`). DMG-01 colours: [BGB, "The reality of DMG colors"](https://bgb.bircd.org/reality/). Fonts: DejaVu Sans Mono and Inter (licences in `fonts/`).
+
+Everything else: copyright BuyingZebra, all rights reserved.
