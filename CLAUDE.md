@@ -29,7 +29,7 @@ Physically based simulations of real screens, moving toward a professional produ
 - Be honest when an effect turns out negligible or wrong, and correct earlier claims.
 - **Flag risks before shipping, not after.** Before a visible change goes live, tell the owner what it will look like at each setting and which parts are physics, measured, fitted or assumed.
 - They review on a phone and on a laptop (AMD Radeon). The Info tab's **Copy report** button produces the diagnostic report they paste back.
-- Work on a branch; `main` only after the owner has reviewed. Push checkpoints during long work.
+- **Push to `main` by default** (the owner's standing instruction, 2026-11-28): every finished change goes live on `main` so they can review it on the site. They will say when a change should wait; then use a branch. Push checkpoints during long work.
 
 ## Releases
 
