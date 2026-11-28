@@ -11,6 +11,11 @@ import {missingMembers} from '../screens/contract.js';
 import {parsePath} from '../vector/geometry.js';
 import * as cells from '../screens/dmg-01-cells/index.js';
 import {applyDefaults} from '../app/cells.js';
+import {slantLight} from '../optics/room.js';
+
+/** A light as the measured colours were lit: the slant dimming (optics/room.js slantLight)
+ * undone, so checks against the measured colours compare like with like. */
+const measured = light => ({...light, exposure: 1 / slantLight(light)});
 
 const PANEL = {w: 48, h: 92};
 const CSS = [130, 250];
@@ -36,6 +41,7 @@ function mount(kind, profile, [w, h] = CSS) {
  // The reflector's grain is a fixed texture; the checks compare flat colours without it
  // (dmgGrain checks the grain itself).
  renderer.setGrain?.(false);
+ renderer.setLighting(measured({angleDeg: 45, azimuthDeg: 315, sourceDeg: 15}));
  return {renderer, canvas, done: () => { renderer.dispose(); canvas.remove(); }};
 }
 
@@ -257,7 +263,7 @@ export async function dmgScratches() {
   r.setTemperature(25);
   r.setShadow(false);
   const light = {angleDeg: 35, azimuthDeg: 300, sourceDeg: 15};
-  r.setLighting(light);
+  r.setLighting(measured(light));
   let t = T0;
   const show = () => { if (kind === 'dmg') r.setScene([]); else paint(r); r.frame(t += 23); };
   const grab = () => {
@@ -274,7 +280,7 @@ export async function dmgScratches() {
   const i = r.info(), pxPerMm = i.pxPerMm, W = i.width, H = i.height, pack = S.lensScratches(P, 'used', [PANEL.w, PANEL.h]);
   const view = r.viewing, lit = r.lighting, e = R.directionVector(view.polarDeg, view.azimuthDeg), D = view.distanceMm;
   const eye = [W / pxPerMm / 2 + e[0] * D, H / pxPerMm / 2 + e[1] * D, e[2] * D], l = R.directionVector(lit.angleDeg, lit.azimuthDeg);
-  const sigma = R.glareSigma(lit.sourceDeg), norm = R.glareNorm(sigma, lit.angleDeg), lensH = P.lens.gap_mm + P.lens.thickness_mm;
+  const sigma = R.glareSigma(lit.sourceDeg), norm = R.glareNorm(sigma, lit.angleDeg) * R.glareShown(lit), lensH = P.lens.gap_mm + P.lens.thickness_mm;
   let worst = 0, glints = 0, compared = 0, sum = 0;
   const errs = [];
   done();
@@ -299,7 +305,7 @@ export async function dmgScratches() {
   const p999 = errs[Math.floor(errs.length * .999)], mean = sum / compared;
   out.push({name: 'DMG-01 LCD' + ' lens scratches = model (light added per pixel)', ok: p999 <= 1.5 && mean < .002,
    detail: '99.9% within ' + p999.toFixed(2) + ' codes (worst ' + worst.toFixed(2) + '), mean ' + mean.toExponential(2) + ' over ' + compared + ' pixels, ' + glints + ' glinting'},
-   {name: 'DMG-01 LCD' + ' lens scratches: some glint at this light', ok: glints > 0, detail: glints + ' pixels'});
+   {name: 'DMG-01 LCD' + ' lens scratches: none drawn (the glare they catch is off since v0.44)', ok: glints === 0, detail: glints + ' pixels'});
  }
  return out;
 }
@@ -348,7 +354,7 @@ export async function dmgvEdges() {
   r.resize(...css, 1);
   r.setGrain(false);
   r.setShadow(false);
-  r.setLighting({angleDeg: 40, azimuthDeg: 0, sourceDeg: .5});
+  r.setLighting(measured({angleDeg: 40, azimuthDeg: 0, sourceDeg: .5}));
   const {pxPerMm, pointsPerPixel: n} = r.info();
   const edgeMm = (Math.floor(CENTER[0] * pxPerMm) + .5) / pxPerMm;
   let t = T0;
@@ -518,6 +524,7 @@ async function mountCells(cssW = 470) {
  document.body.append(canvas);
  const r = cells.createRenderer(canvas, {profile: P});
  applyDefaults(r, P);
+ r.setLighting(measured(r.lighting ?? {angleDeg: 19, azimuthDeg: 307, sourceDeg: 15}));
  r.setGrain(false);
  const g = r.geometry;
  r.resize(cssW, cssW * g.heightMm / g.widthMm, 1);
@@ -571,7 +578,7 @@ export async function cellOptics() {
  // The lamp at 45° puts the lens glare off the measured patch (at the default
  // 19° the glare hotspot sits on it and adds light that is not the panel's).
  r.setShadow(false);
- r.setLighting({angleDeg: 45, azimuthDeg: 307, sourceDeg: 15});
+ r.setLighting(measured({angleDeg: 45, azimuthDeg: 307, sourceDeg: 15}));
  let t = hold(levels(g), T0);
  const shown = r.sample(80.5 * g.pitchMm[0], 72.5 * g.pitchMm[1]).shown;
  const expect = cells.flatAverage(P, shown).map(enc);
@@ -596,7 +603,7 @@ export async function cellOptics() {
  // With the shadow on, the block's shadow falls away from the light and follows it round.
  r.setShadow(true);
  const sides = azimuthDeg => {
-  r.setLighting({angleDeg: 45, azimuthDeg, sourceDeg: 15});
+  r.setLighting(measured({angleDeg: 45, azimuthDeg, sourceDeg: 15}));
   t = hold(levels(g, 0, [56, 48, 48, 48]), t);
   return [luma(shownColour(r, canvas, 55.5 * g.pitchMm[0], 72.5 * g.pitchMm[1])), luma(shownColour(r, canvas, 104.5 * g.pitchMm[0], 72.5 * g.pitchMm[1]))];
  };

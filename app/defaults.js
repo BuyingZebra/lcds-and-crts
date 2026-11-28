@@ -21,7 +21,7 @@ export const DEFAULTS = freeze({
   // viewer; at 45 degrees the DMG-01's reflector shadow doubled thin lines), from
   // 307 degrees (top left, a little toward the left), 15 degrees wide (a typical
   // lamp), at normal room brightness.
-  lighting: {angleDeg: 19, azimuthDeg: 307, sourceDeg: 15, exposure: 1, glare: true},
+  lighting: {angleDeg: 19, azimuthDeg: 307, sourceDeg: 15, exposure: 1},
   /** panel temperature (°C), on screens where it matters */
   celsius: 25,
   /** reflector shadow, on screens that offer the inspection switch; off is not physical */

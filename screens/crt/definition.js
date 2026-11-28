@@ -46,8 +46,7 @@ export const definition = Object.freeze({
  roomNote: 'A dark room lets the afterglow show: the room\'s reflection off the glass no longer hides it. '
   + 'The phosphor\'s own light is the same in any room; your eye adapts to the screen.',
  temperatureNote: '',
- lightNote: 'The screen makes its own light. The room light greys the phosphor behind the glass, the bezel shades the edges that face it, '
-  + 'and the etched glass reflects the lamp as a soft glare that moves with it.',
+ lightNote: 'The screen makes its own light. The room light greys the phosphor behind the glass, and the bezel shades the edges that face it.',
 
 
  // ---- Info tab -----------------------------------------------------------------

@@ -112,7 +112,7 @@ describe('Defaults',async()=>{
   assert.ok(Object.isFrozen(DEFAULTS)&&Object.isFrozen(DEFAULTS.room.lighting)&&Object.isFrozen(DEFAULTS.knobs['dmg-01-lcd']));
  });
  test('the owner\'s room: light 19° from 307°, a 15° lamp, 25 °C, lens in the box',()=>{
-  assert.deepEqual({...DEFAULTS.room.lighting},{angleDeg:19,azimuthDeg:307,sourceDeg:15,exposure:1,glare:true});
+  assert.deepEqual({...DEFAULTS.room.lighting},{angleDeg:19,azimuthDeg:307,sourceDeg:15,exposure:1});
   assert.equal(DEFAULTS.room.celsius,25);assert.equal(DEFAULTS.room.used,false);
   assert.equal(DEFAULTS.room.shadow,true);assert.equal(DEFAULTS.room.power,true);
  });

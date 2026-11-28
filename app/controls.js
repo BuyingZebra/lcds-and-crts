@@ -99,61 +99,56 @@ function slider({label, min, max, step, value, format, onInput}) {
 
 
 // ---------------------------------------------------------------------------
-// The light: a pad for where it is, a slider for how hard or soft it is
+// The light, as Photoshop's drop shadow: Angle, Distance, Size
 // ---------------------------------------------------------------------------
 
-const PAD_MAX_DEG = 75;                // the pad's rim: this far from straight on
-const SOURCE_MIN_DEG = .5, SOURCE_MAX_DEG = 90;   // the sun, to an overcast sky
+const MAX_TILT_DEG = 75;                          // Distance at its end: the light 75 degrees off straight on
+const SOURCE_MIN_DEG = .5, SOURCE_MAX_DEG = 90;   // Size: the sun, to an overcast sky
 
-/** Hard-soft slider (0-100) to the light's width (degrees across), on a log scale. */
+/** Distance (0-100) to the light's tilt from straight on. A shadow cast across a gap is
+ * the gap times tan(tilt), so the slider is even in shadow length, not in angle. */
+const tiltOf = v => +(Math.atan(v / 100 * Math.tan(MAX_TILT_DEG * Math.PI / 180)) * 180 / Math.PI).toFixed(2);
+const distanceOf = deg => Math.round(100 * Math.tan(Math.min(MAX_TILT_DEG, deg) * Math.PI / 180) / Math.tan(MAX_TILT_DEG * Math.PI / 180));
+
+/** Size (0-100) to the light's width (degrees across), on a log scale. */
 const sourceOf = v => +(SOURCE_MIN_DEG * (SOURCE_MAX_DEG / SOURCE_MIN_DEG) ** (v / 100)).toPrecision(3);
 const softnessOf = deg => Math.round(100 * Math.log(Math.max(SOURCE_MIN_DEG, deg) / SOURCE_MIN_DEG) / Math.log(SOURCE_MAX_DEG / SOURCE_MIN_DEG));
-const describeSource = deg => (deg < 1 ? 'sun' : deg < 6 ? 'bare bulb' : deg < 22 ? 'shaded lamp' : deg < 50 ? 'window' : 'overcast')
- + ' · ' + (deg < 10 ? deg.toFixed(1) : Math.round(deg)) + '°';
+const describeSource = deg => deg < 1 ? 'hard · sun' : deg < 6 ? 'hard · bare bulb' : deg < 22 ? 'shaded lamp' : deg < 50 ? 'soft · window' : 'soft · overcast';
 
-/** A round pad seen from above the screen, with the light as a dot: drag it (or use the
- * arrow keys). Its direction from the centre is where the light comes from; its distance
- * is how far from straight on (the centre is straight overhead, the rim 75 degrees). */
-function lightPad({get, set}) {
- const row = Object.assign(document.createElement('div'), {className: 'row light-row'});
- const name = Object.assign(document.createElement('span'), {textContent: 'Light'});
+/** Photoshop's angle dial: a circle with a needle pointing to where the light comes from.
+ * Drag round it, or use the arrow keys (5 degrees a step). 0 is the top, clockwise. */
+function angleDial({get, set}) {
+ const row = Object.assign(document.createElement('div'), {className: 'row dial-row'});
+ const name = Object.assign(document.createElement('span'), {textContent: 'Angle'});
  const out = document.createElement('output');
- const pad = Object.assign(document.createElement('div'), {className: 'light-pad', tabIndex: 0});
- pad.setAttribute('role', 'slider');
- pad.setAttribute('aria-label', 'Where the light is: drag, or use the arrow keys');
- const screen = Object.assign(document.createElement('span'), {className: 'light-pad-screen'});
- const dot = Object.assign(document.createElement('span'), {className: 'light-pad-dot'});
- pad.append(screen, dot);
+ const dial = Object.assign(document.createElement('div'), {className: 'dial', tabIndex: 0});
+ dial.setAttribute('role', 'slider');
+ dial.setAttribute('aria-label', 'Angle: where the light comes from');
+ dial.setAttribute('aria-valuemin', '0');
+ dial.setAttribute('aria-valuemax', '359');
+ const needle = Object.assign(document.createElement('span'), {className: 'dial-needle'});
+ dial.append(needle);
  const show = () => {
-  const {angleDeg, azimuthDeg} = get(), r = angleDeg / PAD_MAX_DEG, a = azimuthDeg * Math.PI / 180;
-  dot.style.left = (50 + 50 * r * Math.sin(a)) + '%';
-  dot.style.top = (50 - 50 * r * Math.cos(a)) + '%';
-  const text = angleDeg < .5 ? 'straight on' : DIRECTIONS[Math.round(azimuthDeg / 45) % 8] + ' · ' + Math.round(angleDeg) + '°';
-  out.textContent = text;
-  pad.setAttribute('aria-valuetext', text);
+  const a = Math.round(get()) % 360;
+  needle.style.transform = `rotate(${a}deg)`;
+  out.textContent = describeDirection(a);
+  dial.setAttribute('aria-valuenow', String(a));
+  dial.setAttribute('aria-valuetext', out.textContent);
  };
- /** Put the light at a point on the pad, x and y from -1 to 1 (y down). */
- const place = (x, y) => {
-  const r = Math.min(1, Math.hypot(x, y));
-  const azimuthDeg = r < 1e-3 ? get().azimuthDeg : (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
-  set({angleDeg: Math.round(r * PAD_MAX_DEG), azimuthDeg: Math.round(azimuthDeg)});
-  show();
- };
+ const put = deg => { set(Math.round((deg % 360 + 360) % 360)); show(); };
  const fromEvent = e => {
-  const b = pad.getBoundingClientRect();
-  place((e.clientX - b.left) / b.width * 2 - 1, (e.clientY - b.top) / b.height * 2 - 1);
+  const b = dial.getBoundingClientRect();
+  const x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
+  if (Math.hypot(x, y) > 2) put(Math.atan2(x, -y) * 180 / Math.PI);
  };
- pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); fromEvent(e); e.preventDefault(); });
- pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) fromEvent(e); });
- pad.addEventListener('keydown', e => {
-  const step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
-  if (!step) return;
-  e.preventDefault();
-  const {angleDeg, azimuthDeg} = get(), r = angleDeg / PAD_MAX_DEG, a = azimuthDeg * Math.PI / 180;
-  place(r * Math.sin(a) + step[0] * .05, -r * Math.cos(a) + step[1] * .05);
+ dial.addEventListener('pointerdown', e => { dial.setPointerCapture(e.pointerId); fromEvent(e); e.preventDefault(); });
+ dial.addEventListener('pointermove', e => { if (dial.hasPointerCapture(e.pointerId)) fromEvent(e); });
+ dial.addEventListener('keydown', e => {
+  const step = {ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5}[e.key];
+  if (step) { e.preventDefault(); put(get() + step); }
  });
  show();
- row.append(name, out, pad);
+ row.append(name, dial, out);
  return row;
 }
 
@@ -186,27 +181,17 @@ export function createControls(el, currentRenderer) {
    castShadow(settings.lighting);
   };
   el.lighting.replaceChildren(
-   // Where the light is: one drag sets its direction and its height above the screen.
-   lightPad({get: () => settings.lighting, set: setLight}),
-   // How big the light looks from the screen, from the sun (hard shadows, sharp glare,
-   // bright glinting scratches) to an overcast sky (soft, almost no shadow, a broad sheen).
-   slider({label: 'Softness', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
+   // Angle: where the light comes from; the shadows fall the other way.
+   angleDial({get: () => settings.lighting.azimuthDeg, set: v => setLight({azimuthDeg: v})}),
+   // Distance: how far the shadows reach. The light tilts away from straight on; the
+   // panel's own gaps (the rear glass, the lens above the screen) turn that into length.
+   slider({label: 'Distance', min: 0, max: 100, step: 1, value: distanceOf(settings.lighting.angleDeg),
+    format: v => v ? String(v) : '0 · light straight on',
+    onInput: v => setLight({angleDeg: tiltOf(v)})}),
+   // Size: how big the light is, from the sun (hard shadows) to an overcast sky (soft).
+   slider({label: 'Size', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
     format: v => describeSource(sourceOf(v)),
-    onInput: v => setLight({sourceDeg: sourceOf(v)})}),
-   // A viewing aid: hide the light mirrored in the glass when it gets in the way.
-   toggle(() => settings.lighting.glare !== false,
-    on => on ? 'Glare' : 'Glare off · viewing aid, not physical',
-    () => setLight({glare: settings.lighting.glare === false})));
-
-  // Inspection only: the reflector shadow off (light leaves where it entered).
-  if (def.shadowSwitch) el.lighting.append(toggle(() => settings.shadow,
-   on => on ? 'Reflector shadow' : 'Reflector shadow off · inspection, not physical',
-   () => { settings.shadow = !settings.shadow; currentRenderer().setShadow(settings.shadow); }));
-
-  // The lens's condition: in the box (as new), or used (procedural scratches; wear varies by unit).
-  if (def.conditionSwitch) el.lighting.append(toggle(() => settings.used,
-   on => on ? 'Used · scratches on the lens (typical, not measured)' : 'In the box · lens as new',
-   () => { settings.used = !settings.used; currentRenderer().setCondition(settings.used ? 'used' : 'box'); }));
+    onInput: v => setLight({sourceDeg: sourceOf(v)})}));
 
   // ---- On the device
   el.device.replaceChildren(...def.device(profile).map(control => slider({

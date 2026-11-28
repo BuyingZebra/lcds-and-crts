@@ -11,7 +11,7 @@
  * controller drives it: a picture already in 160 × 144 cells and four levels. */
 
 import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
-import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm} from '../../optics/room.js';
+import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, slantLight, shadowKernel, entryOffsetMm} from '../../optics/room.js';
 import {checkProfile, contrastConditions, temperatureScale, powerFactor, stickingVolts, metastableChance} from '../../panels/dmg-01/model.js';
 import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratches.js';
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, CELL_SAMPLES} from './shaders.js';
@@ -276,7 +276,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
     for (const [u, name] of [[12, 'uScratchData'], [13, 'uScratchGrid'], [14, 'uScratchIndex']]) gpu.bind(p, u, name, res.drift);
    }
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
-   gl.uniform1f(p.u('uExposure'), lighting.exposure);
+   gl.uniform1f(p.u('uExposure'), lighting.exposure * slantLight(lighting));
    const e = directionVector(viewing.polarDeg, viewing.azimuthDeg), D = viewing.distanceMm;
    gl.uniform3f(p.u('uEye'), surface.widthMm / 2 + e[0] * D, surface.heightMm / 2 + e[1] * D, e[2] * D);
    gl.uniform3fv(p.u('uLight'), directionVector(lighting.angleDeg, lighting.azimuthDeg));

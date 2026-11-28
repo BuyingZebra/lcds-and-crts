@@ -7,8 +7,7 @@
 
 
 /**
- * @typedef {{angleDeg:number, azimuthDeg:number, sourceDeg:number, exposure?:number, glare?:boolean}} Lighting
- * glare: false hides the room light mirrored in the glass (a viewing aid, not physical)
+ * @typedef {{angleDeg:number, azimuthDeg:number, sourceDeg:number, exposure?:number}} Lighting
  * @typedef {{x:number, y:number}} Vec2Mm
  */
 
@@ -92,9 +91,16 @@ export function glareSigma(sourceDeg) {
  return fwhmToSigmaRad(Math.max(.5, sourceDeg));
 }
 
-/** 1 when the mirrored room light is shown, 0 when the Glare switch hides it (a viewing
- * aid, not physical: every mirror term, scratches included, is scaled by this). */
-export const glareShown = lighting => lighting.glare === false ? 0 : 1;
+/** The mirrored room light (glare, and the scratches that catch it) is not drawn since
+ * v0.44.0: the light now drives the shadows and the brightness only. Every mirror term
+ * is scaled by this; the glare model above is kept for the tests and for later. */
+export const glareShown = () => 0;
+
+/** How much of the room light falls on each square millimetre of a screen facing up,
+ * relative to the light straight on: cos(tilt). A slanted beam spreads the same light
+ * over more screen (Lambert's cosine law). The measured colours are taken as lit straight
+ * on (assumed: the measurement's light angle is not published). */
+export const slantLight = ({angleDeg}) => Math.cos(rad(Math.min(89.9, Math.max(0, angleDeg))));
 
 const normCache = new Map();
 

@@ -39,7 +39,7 @@ export const panel = Object.freeze({
  conditionSwitch: true,           // the lens: in the box, or used (scratches)
  powerSwitch: true,               // the power switch: the LCD loses its drive and the power light goes out
  lightNote: 'Light at an angle crosses the crystal at one point on the way in and another on the way out, so each shape casts a shadow away from the light. '
-  + 'The light also moves the bezel shadow and the glare.',
+  + 'The frame casts a shadow across the gap under the lens the same way. A slanted light also spreads over more screen, so the screen dims as the shadows lengthen.',
 
 
  // ---- Info tab -----------------------------------------------------------------
