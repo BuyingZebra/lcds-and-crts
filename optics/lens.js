@@ -74,31 +74,60 @@ export function onActiveArea(g, xMm, yMm) {
 // The power light
 // ===========================================================================
 
-/** The power light's circuit: switched battery rail -> resistor -> zener -> LED.
+/** The power light's circuit (profile.power_led.circuit):
  *
- * On, the rail sits at the battery voltage and the LED carries
- * (V - zener - forward) / R. Off, the rail's capacitance is drained by the
- * console's load at a steady current, so the rail falls in a straight line and
- * the light goes out once it drops below zener + forward. Switched on, the
- * batteries charge the capacitors at once (their internal resistance times the
- * capacitance is microseconds). Light output follows the current.
+ *   rail --feed--+--R--zener--LED-- ground
+ *                C
+ *              ground
  *
- * update(dtMs, on) -> brightness, 0 (dark) to 1 (full, at the battery voltage). */
+ * The rail is the battery when the power switch is on and open when it is off.
+ * The capacitor C holds the light's branch: switched on, it charges through the
+ * feed resistor, so the light swells on; switched off, it drains only through
+ * the light, so the light fades out. The LED's forward voltage follows the
+ * diode law, V = n Vt ln(I / Is), with Is set from the datasheet point
+ * (forward_V at at_mA), so at low currents it needs less voltage and the light
+ * keeps a dim tail. Light output is taken as proportional to current.
+ *
+ * Stepped in small time steps (at most 0.5 ms, well under the 0.1 s and 0.5 s
+ * time constants); the LED's current at each step is solved by bisection.
+ * update(dtMs, on) -> brightness, 0 (dark) to 1 (steady on). */
 export function createPowerLight(profile, initiallyOn = true) {
- const c = profile.power_led.circuit;
- const threshold = c.zener_V + c.led_forward_V;
- const full = Math.max(1e-9, c.battery_V - threshold);
- const fallPerMs = c.load_mA * 1e-3 / (c.capacitance_uF * 1e-6) / 1000;   // volts per millisecond
- let rail = initiallyOn ? c.battery_V : 0;
- const level = () => clamp((rail - threshold) / full, 0, 1);
+ const c = profile.power_led.circuit, led = c.led, fade = c.fade;
+ const nVt = led.ideality * .025693;                                  // n kT/q at 25 °C (V)
+ const Is = led.at_mA * 1e-3 / Math.exp(led.forward_V / nVt);        // from the datasheet point
+ const Cf = fade.capacitor_uF * 1e-6, R = c.resistor_ohm, Rf = fade.feed_ohm;
+ /** Current (A) through R, the zener and the LED with the capacitor at v volts. */
+ function ledCurrent(v) {
+  const head = v - c.zener_V;
+  if (head <= 0) return 0;
+  // R I + n Vt ln(1 + I / Is) = head: the left side rises with I, so bisect.
+  let lo = 0, hi = head / R;
+  for (let k = 0; k < 48; k++) {
+   const mid = (lo + hi) / 2;
+   if (R * mid + nVt * Math.log1p(mid / Is) > head) hi = mid; else lo = mid;
+  }
+  return (lo + hi) / 2;
+ }
+ // The steady state when on: the capacitor's voltage where the feed supplies the light.
+ let steady = c.battery_V;
+ for (let k = 0; k < 60; k++) steady = c.battery_V - Rf * ledCurrent(steady);
+ const full = ledCurrent(steady);
+ let v = initiallyOn ? steady : 0;
+ const level = () => Math.min(1, ledCurrent(v) / full);
  return Object.freeze({
   update(dtMs, on) {
-   rail = on ? c.battery_V : Math.max(0, rail - fallPerMs * Math.max(0, dtMs));
+   let t = Math.max(0, Math.min(dtMs, 2000)) / 1000;
+   while (t > 0) {
+    const h = Math.min(t, 5e-4);
+    const into = on ? (c.battery_V - v) / Rf : 0;
+    v = Math.max(0, v + h * (into - ledCurrent(v)) / Cf);
+    t -= h;
+   }
    return level();
   },
   get level() { return level(); },
-  /** Time (ms) from switching off until the light is dark. */
-  get darkAfterMs() { return full / fallPerMs; }
+  /** The steady LED current (mA) when on. */
+  get onMilliamps() { return full * 1000; }
  });
 }
 
@@ -110,7 +139,7 @@ export function createPowerLight(profile, initiallyOn = true) {
 const FRAME_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform vec2 uSize,uPrintMm;uniform vec4 uWindow;uniform vec3 uLed;
-uniform float uPxPerMm,uCorner,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1;
+uniform float uPxPerMm,uCorner,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1,uLedDepth;
 uniform vec3 uEye,uLight;
 out vec4 o;
 ${FRESNEL}
@@ -138,13 +167,41 @@ void main(){
  vec3 v=normalize(uEye-vec3(q,0.0));
  float t=1.0-fresnel(v.z);
  vec3 r=vec3(uInk*t*t);
- // The power light in its hole: a red LED, dark plastic when off.
+ // The power light: a round hole in the print, and below it, uLedDepth down, a
+ // domed red LED. What shows through the hole is the dome where the eye's ray
+ // reaches its depth; the hole's rim shades the dome from the lamp.
  if(uLed.z>0.0){
-  float d=length(q-uLed.xy),body=clamp(0.5-(d-0.5*uLed.z)/pix,0.0,1.0);
-  vec3 lit=vec3(1.0,0.05,0.03)*1.6*uLed1, dark=vec3(0.06,0.012,0.01);
-  r=mix(r,dark+lit,body);
+  float R=0.5*uLed.z,d=length(q-uLed.xy);
+  float hole=clamp(0.5-(d-R)/pix,0.0,1.0);
+  if(hole>0.0){
+   vec2 at=q-uLed.xy-uLedDepth*v.xy/max(v.z,0.2);        // where the eye's ray, going on down, meets the dome's depth
+   float rd=length(at),Rd=0.92*R;
+   vec3 col;
+   if(rd<Rd){
+    // A low dome (cap height 0.55 of its radius): its surface normal.
+    float h=0.55;
+    vec3 n=normalize(vec3(h*at/Rd,sqrt(max(Rd*Rd-rd*rd,1e-6))));
+    // Lit by the lamp where the rim lets it through (the lamp seen from the dome passes inside the hole).
+    vec2 toward=at+uLedDepth*uLight.xy/max(uLight.z,0.2);
+    float lit=clamp((R-length(toward))/(0.25*R)+0.5,0.0,1.0);
+    vec3 plastic=vec3(0.16,0.018,0.012);                  // red diffused epoxy, unlit
+    col=plastic*(0.25+0.75*max(dot(n,uLight),0.0)*lit);
+    // The glow from the chip inside: brightest at the centre, through the diffused dome.
+    float core=1.0-rd/Rd;
+    col+=uLed1*vec3(1.0,0.06,0.02)*(0.30+0.85*core*core);
+    col+=uLed1*vec3(1.0,0.35,0.20)*0.18*smoothstep(0.75,1.0,core);
+    // The lamp mirrored in the dome's glossy surface.
+    vec3 hv=normalize(uLight+v);
+    float a=acos(clamp(dot(n,hv),-1.0,1.0));
+    col+=vec3(0.9)*fresnelN(max(dot(n,v),0.0),1.5)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm*0.25*lit;
+   } else {
+    // Between the dome and the rim: the dark hole in the case, a little red light spilling in.
+    col=vec3(0.012,0.010,0.010)+uLed1*vec3(1.0,0.06,0.02)*0.08;
+   }
+   r=mix(r,col,hole);
+  }
   // Light from the LED spreading in the lens around its hole.
-  float s=0.6*uLed.z;r+=vec3(1.0,0.05,0.03)*0.18*uLed1*exp(-d*d/(2.0*s*s))*(1.0-body);
+  float s=0.7*uLed.z;r+=vec3(1.0,0.06,0.02)*0.06*uLed1*exp(-d*d/(2.0*s*s))*(1.0-hole);
  }
  // The lens front mirrors the room light; scratches on it catch the lamp.
  vec3 m=vec3(-v.x,-v.y,v.z);
@@ -186,6 +243,7 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    gl.uniform4f(p.u('uWindow'), g.window.x, g.window.y, g.window.w, g.window.h);
    gl.uniform3f(p.u('uLed'), g.led?.x ?? 0, g.led?.y ?? 0, g.led?.d ?? 0);
    gl.uniform1f(p.u('uLed1'), led);
+   gl.uniform1f(p.u('uLedDepth'), profile.power_led?.depth_mm ?? 1);
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
    gl.uniform1f(p.u('uCorner'), g.cornerMm);
    gl.uniform1f(p.u('uInk'), g.ink);

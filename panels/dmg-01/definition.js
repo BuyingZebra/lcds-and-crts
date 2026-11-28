@@ -104,12 +104,14 @@ export const panel = Object.freeze({
     + 'The real lens is wider (' + P.lens.print.photo.size_mm.join(' × ') + ' mm with a ' + P.lens.print.photo.window_mm.join(' × ')
     + ' mm window, measured from a photo). The window is a little larger than the dots, so a thin strip of LCD '
     + 'with no electrodes (' + P.lens.print.strip_mm.join(' × ') + ' mm) shows around them in the LCD-disabled colour, darker where the frame shades it']] : []),
-   ...(P.power_led ? [['Power light (circuit traced; values assumed)', 'battery rail → ' + P.power_led.circuit.resistor_ohm / 1000 + ' kΩ → '
-    + P.power_led.circuit.zener_V + ' V zener → red LED (Gekkio, DMG-LCD-06): it glows only above about '
-    + (P.power_led.circuit.zener_V + P.power_led.circuit.led_forward_V).toFixed(1) + ' V, so it dims as the batteries run down. '
-    + 'Switched off, the console drains the rail\'s ' + P.power_led.circuit.capacitance_uF + ' µF in about '
-    + ((P.power_led.circuit.battery_V - P.power_led.circuit.zener_V - P.power_led.circuit.led_forward_V) * P.power_led.circuit.capacitance_uF / P.power_led.circuit.load_mA).toFixed(1)
-    + ' ms (' + P.power_led.circuit.load_mA + ' mA load, assumed): the light goes out at once, while the screen fades as the crystal relaxes']] : []),
+   ...(P.power_led ? [['Power light (the DMG\'s circuit, with a fade added from real parts)', 'battery rail → ' + P.power_led.circuit.resistor_ohm / 1000 + ' kΩ → '
+    + P.power_led.circuit.zener_V + ' V zener → red LED, traced by Gekkio (DMG-LCD-06): it glows only above about '
+    + (P.power_led.circuit.zener_V + P.power_led.circuit.led.forward_V * .9).toFixed(1) + ' V, so on a real DMG it dims as the batteries run down. '
+    + 'A real DMG\'s light snaps off: the console drains the rail\'s capacitors in about 1.4 ms. Here a ' + P.power_led.circuit.fade.capacitor_uF + ' µF capacitor fed through '
+    + P.power_led.circuit.fade.feed_ohm + ' Ω holds the light\'s branch, so it swells on in about 0.2 s and fades out over about a second (a design choice built from real parts, not the DMG\'s circuit). '
+    + 'LED: ' + P.power_led.circuit.led.part + ', ' + P.power_led.circuit.led.forward_V + ' V at ' + P.power_led.circuit.led.at_mA + ' mA, '
+    + P.power_led.circuit.led.dominant_nm + ' nm (datasheet); its voltage at low current follows the diode law (ideality ' + P.power_led.circuit.led.ideality + ', assumed), giving the dim tail. '
+    + 'It sits ' + P.power_led.depth_mm + ' mm below the print in its hole (assumed)']] : []),
    ['Limits', P.limitations[0]]
   ];
  }

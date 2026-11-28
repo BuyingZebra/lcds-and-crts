@@ -22,7 +22,7 @@ async function loadCards() {
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.40.0';
+export const APP_VERSION = '0.41.0';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -40,8 +40,10 @@ let stage, controls, info, view;
 let shown = null;              // the screen on show and its profile
 try {
  const first = screenById(store.get('screen'));
- const [profile, cards] = await Promise.all([loadProfile(first), loadCards()]);
- stage = createStage({stage: $('stage'), bezel: $('bezel'), canvas: $('panel'), error: $('error')}, cards);
+ // The DMG-01's lens sets the size every screen is drawn at (app/stage.js), whichever screen opens first.
+ const frameScreen = SCREENS.find(s => s.id === 'dmg-01-lcd');
+ const [profile, cards, frameProfile] = await Promise.all([loadProfile(first), loadCards(), loadProfile(frameScreen)]);
+ stage = createStage({stage: $('stage'), bezel: $('bezel'), canvas: $('panel'), error: $('error')}, cards, frameProfile);
  controls = createControls({
   device: $('device'), deviceNote: $('deviceNote'), lighting: $('lighting'), lightNote: $('lightNote'),
   room: $('room'), roomNote: $('roomNote'),

@@ -17,8 +17,8 @@ describe('The lens print, fitted around each panel', () => {
  const cells = lensGeometry(P, undefined, 'info'), vector = lensGeometry(P, [PANEL.w, PANEL.h], 'screen');
 
  test('the main frame is wider left and right than top and bottom; the Info frame is even', () => {
-  near(vector.print.w, 7 + vector.window.w + 7, 1e-9, 'main width');
-  near(vector.print.h, 4 + vector.window.h + 4, 1e-9, 'main height');
+  near(vector.print.w, 10 + vector.window.w + 10, 1e-9, 'main width');
+  near(vector.print.h, 5 + vector.window.h + 5, 1e-9, 'main height: half the sides');
   near(cells.print.w, 4 + cells.window.w + 4, 1e-9, 'info width');
   near(cells.print.h, 4 + cells.window.h + 4, 1e-9, 'info height');
   assert.equal(P.lens.print.assumed, true);
@@ -59,29 +59,36 @@ describe('The lens print, fitted around each panel', () => {
  });
 });
 
-describe('The power light (Gekkio\'s DMG-LCD-06: rail, 1 kOhm, 3.6 V zener, LED)', () => {
- test('lit at the battery voltage', () => {
+describe('The power light: the DMG\'s circuit (Gekkio, DMG-LCD-06) with a fade from real parts', () => {
+ test('steady on: a little over half a milliamp through the low-current LED', () => {
   const light = createPowerLight(P);
   assert.equal(light.update(16.7, true), 1);
+  assert.ok(light.onMilliamps > .3 && light.onMilliamps < .8, light.onMilliamps + ' mA');
  });
 
- test('switched off, the console drains the rail below the threshold in under 2 ms: dark within a frame', () => {
-  const light = createPowerLight(P);
-  near(light.darkAfterMs, .7 * 143e-6 / .07 * 1000, 1e-9, 'ms');
-  assert.ok(light.darkAfterMs < 2);
-  assert.ok(light.update(.5, false) > 0, 'still glowing half a millisecond in');
-  assert.equal(light.update(16.7, false), 0);
- });
-
- test('switched back on, it lights at once', () => {
+ test('switched on, it stays dark while the capacitor charges, then swells to full in under 0.3 s', () => {
   const light = createPowerLight(P, false);
-  assert.equal(light.level, 0);
-  assert.equal(light.update(1, true), 1);
+  assert.ok(light.update(50, true) < .01, 'too dim to see at 50 ms');
+  let t = 50, level = 0;
+  while (level < .9 && t < 1000) { level = light.update(10, true); t += 10; }
+  assert.ok(t > 100 && t < 300, 'full at ' + t + ' ms');
  });
 
- test('the circuit values are labelled with their source', () => {
-  assert.equal(P.power_led.assumed, true);
+ test('switched off, it fades over about a second, with a dim tail', () => {
+  const light = createPowerLight(P);
+  const at = ms => light.update(ms, false);
+  const half = at(250);
+  assert.ok(half > .5 && half < .75, 'at 0.25 s: ' + half);
+  const one = at(750);
+  assert.ok(one > .1 && one < .3, 'at 1 s: ' + one);
+  const three = at(2000);
+  assert.ok(three > 0 && three < .06, 'at 3 s: ' + three);
+ });
+
+ test('the fade is labelled a design choice; the DMG circuit and the LED are cited', () => {
+  assert.match(P.power_led.basis, /design choice/);
   assert.match(P.power_led.ref, /Gekkio\/gb-schematics/);
+  assert.match(P.power_led.circuit.led.part, /L-934LID/);
   assert.deepEqual([P.power_led.circuit.resistor_ohm, P.power_led.circuit.zener_V], [1000, 3.6]);
  });
 });
