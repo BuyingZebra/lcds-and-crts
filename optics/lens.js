@@ -7,6 +7,10 @@
  *   createLensFrame(canvas, P)   the print drawn on the GPU: ink, the lens front's
  *                                glare and scratches, the light in its hole
  *
+ * The print is fitted around the panel it frames (the DMG-01's 47 x 43 mm dots
+ * on the cell screen, the vector screen's own panel), with the borders in
+ * profile.lens.print: the owner's slimmer version of the real lens.
+ *
  * Coordinates: lens millimetres from the print's top left, x right, y down.
  * A screen under the lens is drawn at the window's size; its own millimetres
  * plus geometry.window.x/y are lens millimetres. The glare and the scratches
@@ -26,25 +30,29 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // Geometry
 // ===========================================================================
 
-/** The lens print, its window and the active area centred in the window (mm).
- * Returns null for a profile without a printed lens. */
-export function lensGeometry(profile) {
+/** The lens print fitted around a panel: the active area (activeMm, the
+ * driven dots; default the profile's own), an undriven strip around it inside
+ * the window, and the print's borders around the window (mm). Returns null for
+ * a profile without a printed lens. */
+export function lensGeometry(profile, activeMm = profile.panel?.active_mm) {
  const print = profile.lens?.print;
  if (!print) return null;
- const [pw, ph] = print.size_mm, [ww, wh] = print.window_mm, [wx, wy] = print.window_at_mm;
- const [aw, ah] = profile.panel.active_mm;
- if (!(aw <= ww && ah <= wh)) throw new Error('The active area must fit inside the lens window.');
+ const [aw, ah] = activeMm, [sx, sy] = print.strip_mm, [bl, bt, br, bb] = print.borders_mm;
+ const ww = aw + 2 * sx, wh = ah + 2 * sy;
  const led = profile.power_led;
- return Object.freeze({
-  print: {w: pw, h: ph},
-  window: {x: wx, y: wy, w: ww, h: wh},
+ const g = {
+  print: {w: bl + ww + br, h: bt + wh + bb},
+  window: {x: bl, y: bt, w: ww, h: wh},
   /** The active area in window millimetres: centred, the rest an undriven strip. */
-  active: {x: (ww - aw) / 2, y: (wh - ah) / 2, w: aw, h: ah},
+  active: {x: sx, y: sy, w: aw, h: ah},
   cornerMm: print.corner_mm,
-  roundCornerMm: print.round_corner_mm,
+  roundCornerMm: Math.min(print.round_corner_mm, br + ww / 2, bb + wh / 2),
   ink: print.ink_reflectance,
-  led: led ? {x: led.at_mm[0], y: led.at_mm[1], d: led.diameter_mm} : null
- });
+  /** The power light, centred in the left border, below the window's top. */
+  led: led ? {x: bl / 2, y: bt + led.below_window_top_mm, d: led.diameter_mm} : null
+ };
+ if (g.led && g.led.d >= bl) throw new Error('The power light does not fit in the left border.');
+ return Object.freeze(g);
 }
 
 /** The window's centre in lens millimetres: where the eye looks from. */
@@ -146,8 +154,8 @@ void main(){
 /** The lens print on a canvas of its own, laid over the screen's canvas as the
  * print lies over the LCD: clear in the window, so the screen shows through.
  * It redraws only when something it shows changed. */
-export function createLensFrame(canvas, profile) {
- const g = lensGeometry(profile);
+export function createLensFrame(canvas, profile, activeMm) {
+ const g = lensGeometry(profile, activeMm);
  if (!g) throw new Error('This profile has no printed lens.');
  const surface = createSurface(canvas, {widthMm: g.print.w, heightMm: g.print.h, maxPixels: 4e6, canvasContent: false});
  const gpu = createGPU(canvas, 'lens frame', {alpha: true}), {gl} = gpu;

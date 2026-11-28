@@ -12,9 +12,10 @@
 
 import {lensGeometry, createLensFrame, createPowerLight} from '../optics/lens.js';
 
-/** Renderer options for a screen under this profile's lens: its canvas is the window. */
-export function lensRendererOptions(profile) {
- const g = lensGeometry(profile);
+/** Renderer options for a screen under this profile's lens, around a panel of
+ * activeMm (default the profile's own dots): its canvas is the window. */
+export function lensRendererOptions(profile, activeMm) {
+ const g = lensGeometry(profile, activeMm);
  return g && {
   widthMm: g.window.w, heightMm: g.window.h, active: g.active,
   lens: {offsetMm: [g.window.x, g.window.y], sizeMm: [g.print.w, g.print.h]}
@@ -22,25 +23,26 @@ export function lensRendererOptions(profile) {
 }
 
 /** Move a scene drawn on the active area (mm) onto the window's canvas. */
-export function onWindow(scene, profile) {
- const a = lensGeometry(profile)?.active;
+export function onWindow(scene, profile, activeMm) {
+ const a = profile && lensGeometry(profile, activeMm)?.active;
  if (!a) return scene;
  return scene.map(({shape, matrix: m}) => ({shape, matrix: [m[0], m[1], m[2], m[3], m[4] + a.x, m[5] + a.y]}));
 }
 
 /**
  * @param {HTMLElement} holder  the element the lens goes in (position: relative is set)
- * @param {HTMLCanvasElement} screenCanvas  the screen's canvas, placed over the window
+ * @param {HTMLCanvasElement} screenCanvas  the screen's canvas, placed in the window
+ * @param {number[]} [activeMm]  the panel it frames (default the profile's own dots)
  */
-export function createLensMount(holder, screenCanvas, profile) {
- const g = lensGeometry(profile);
+export function createLensMount(holder, screenCanvas, profile, activeMm) {
+ const g = lensGeometry(profile, activeMm);
  const frameCanvas = document.createElement('canvas');
  frameCanvas.className = 'lens-frame';
  frameCanvas.setAttribute('aria-hidden', 'true');
  holder.classList.add('lens-mount');
  holder.append(frameCanvas);
  screenCanvas.classList.add('lens-screen');
- const frame = createLensFrame(frameCanvas, profile);
+ const frame = createLensFrame(frameCanvas, profile, activeMm);
  const light = createPowerLight(profile);
  let last = null, seen = '';
 

@@ -13,32 +13,40 @@ const read = name => fs.readFileSync(root + name, 'utf8');
 const near = (a, b, eps, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} ${a} vs ${b}`);
 const P = JSON.parse(read('profiles/dmg-01-stn.json'));
 
-describe('The lens print and its window', () => {
- const g = lensGeometry(P);
+describe('The lens print, fitted around each panel', () => {
+ const cells = lensGeometry(P), vector = lensGeometry(P, [PANEL.w, PANEL.h]);
 
- test('the print is 75 x 57 mm with the window inside it, all labelled assumed', () => {
-  assert.deepEqual([g.print.w, g.print.h], [75, 57]);
-  assert.ok(g.window.x > 0 && g.window.y > 0 && g.window.x + g.window.w < g.print.w && g.window.y + g.window.h < g.print.h);
+ test('the slimmer borders (a design choice) surround the window, with the real lens kept as the reference', () => {
+  for (const g of [cells, vector]) {
+   near(g.print.w, 6.5 + g.window.w + 4, 1e-9, 'width');
+   near(g.print.h, 4 + g.window.h + 4, 1e-9, 'height');
+  }
+  assert.deepEqual(P.lens.print.photo.size_mm, [75, 57]);
+  assert.match(P.lens.print.design, /design choice/);
   assert.equal(P.lens.print.assumed, true);
-  assert.match(P.lens.print.basis, /photo/);
  });
 
- test('the 47 x 43 mm active area is centred in the 47.6 x 43.8 mm window: an undriven strip around it', () => {
-  near(g.active.x, .3, 1e-9, 'left strip');
-  near(g.active.y, .4, 1e-9, 'top strip');
-  assert.ok(onActiveArea(g, 23.8, 21.9), 'the centre is driven');
-  assert.ok(!onActiveArea(g, .1, 20), 'the left strip is not');
-  assert.ok(!onActiveArea(g, 23.8, 43.6), 'the bottom strip is not');
+ test('the dots are centred in the window, with an undriven strip around them', () => {
+  near(cells.active.x, .3, 1e-9, 'left strip');
+  near(cells.active.y, .4, 1e-9, 'top strip');
+  near(cells.window.w, 47.6, 1e-9, 'the real window width');
+  near(cells.window.h, 43.8, 1e-9, 'the real window height');
+  assert.ok(onActiveArea(cells, 23.8, 21.9), 'the centre is driven');
+  assert.ok(!onActiveArea(cells, .1, 20), 'the left strip is not');
+  assert.ok(!onActiveArea(cells, 23.8, 43.6), 'the bottom strip is not');
  });
 
- test('the test card is drawn for exactly the active area', () => {
-  assert.deepEqual([PANEL.w, PANEL.h], P.panel.active_mm);
-  assert.match(read('content/test-card.svg'), /viewBox="0 0 470 430"/);
+ test('the vector screen keeps its own panel, framed the same way', () => {
+  assert.deepEqual([PANEL.w, PANEL.h], [48, 92]);
+  assert.deepEqual([vector.active.w, vector.active.h], [48, 92]);
+  assert.match(read('content/test-card.svg'), /viewBox="0 0 480 920"/);
  });
 
- test('the power light sits on the print, left of the window', () => {
-  assert.ok(g.led.x + g.led.d / 2 < g.window.x && g.led.x - g.led.d / 2 > 0);
-  assert.ok(g.led.y > g.window.y && g.led.y < g.window.y + g.window.h);
+ test('the power light sits in the left border, 14.5 mm below the window top on both', () => {
+  for (const g of [cells, vector]) {
+   assert.ok(g.led.x - g.led.d / 2 > 0 && g.led.x + g.led.d / 2 < g.window.x);
+   near(g.led.y - g.window.y, 14.5, 1e-9, 'below the window top');
+  }
  });
 
  test('a profile without a printed lens has no lens geometry', () => {

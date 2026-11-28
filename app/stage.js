@@ -9,7 +9,7 @@
  * takes a picture gets the same shapes painted in their drive greys.
  *
  * A screen whose profile has a printed lens (the DMG-01) sits under it: the
- * lens frame is drawn around the canvas (app/lens-mount.js), the canvas is the
+ * lens frame is fitted around the panel (app/lens-mount.js), the canvas is the
  * lens window, and the content lands on the driven area inside it. */
 
 import {kindOf} from './screens.js';
@@ -17,6 +17,7 @@ import {PANEL, cardScene, paintScene} from '../content/scenes.js';
 import {lensRendererOptions, onWindow, createLensMount} from './lens-mount.js';
 
 const STAGE_MARGIN_PX = 24;
+const PANEL_MM = [PANEL.w, PANEL.h];    // the vector screen's panel: the lens frame is fitted around it
 const PINCH_SETTLE_MS = 200;       // redraw at the new resolution once a pinch has paused this long
 
 /** Screen pixels per CSS pixel, including a pinch zoom: a pinch (two fingers on a
@@ -56,7 +57,7 @@ export function createStage({stage, bezel, canvas, error}, cards) {
  }
 
  /** The scene for this moment: the card and its star, or nothing if the card is refused. */
- const scene = now => refusal(shown) ? [] : onWindow(cardScene(cards[shown], cards.star, now), profileNow);
+ const scene = now => refusal(shown) ? [] : onWindow(cardScene(cards[shown], cards.star, now), profileNow, PANEL_MM);
 
 
  // ---- Which screen is shown -------------------------------------------------
@@ -64,7 +65,7 @@ export function createStage({stage, bezel, canvas, error}, cards) {
  /** Show a screen with its (already loaded) profile. */
  function show(next, profile) {
   const kind = kindOf(next);
-  const lens = lensRendererOptions(profile);
+  const lens = lensRendererOptions(profile, PANEL_MM);
   if (renderer && screen.kind === next.kind && Boolean(lens) === Boolean(mount)) {
    renderer.setProfile(profile);
   } else {
@@ -77,7 +78,7 @@ export function createStage({stage, bezel, canvas, error}, cards) {
     canvas = fresh;
    }
    renderer = kind.createRenderer(canvas, {profile, widthMm: PANEL.w, heightMm: PANEL.h, ...lens});
-   if (lens) mount = createLensMount(holder, canvas, profile);
+   if (lens) mount = createLensMount(holder, canvas, profile, PANEL_MM);
    fit();
   }
   profileNow = profile;

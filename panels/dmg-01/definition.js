@@ -98,10 +98,12 @@ export const panel = Object.freeze({
     + 'The room light mirrors off the lens front, the lens back and the LCD (n = ' + P.oblique.front_index + '): ' + Math.round(100 * lensReflectance(P, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10
     + '% at this light angle, against ' + Math.round(100 * lensReflectance({...P, lens: null}, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10 + '% for the bare LCD'],
    ['Printed frame', 'shades the edges facing the light across the ' + renderer.bezelLipMm + ' mm gap; front glass ' + G.glass_mm + ' mm, the thickest common small-STN glass (0.4–1.1 mm; DMG value not published)'],
-   ...(P.lens.print ? [['Lens print and window (measured from a photo; assumed)', P.lens.print.size_mm.join(' × ') + ' mm of black print with a '
-    + P.lens.print.window_mm.join(' × ') + ' mm window (a second-hand measurement) and a ' + P.lens.print.round_corner_mm + ' mm bottom-right corner, '
-    + 'scaled from a photo of a real DMG. The 160 × 144 dots cover ' + P.panel.active_mm.join(' × ') + ' mm, so a thin strip of LCD with no electrodes '
-    + 'shows around them in the LCD-disabled colour (darker where the frame shades it). No printed text or stripes, by design']] : []),
+   ...(P.lens.print ? [['Lens print (a design choice, after the real lens)', 'black print fitted around the panel, with borders of '
+    + P.lens.print.borders_mm.join(', ') + ' mm (left, top, right, bottom) and a ' + P.lens.print.round_corner_mm + ' mm bottom-right corner: '
+    + 'a slimmer version of the real lens (' + P.lens.print.photo.size_mm.join(' × ') + ' mm with a ' + P.lens.print.photo.window_mm.join(' × ')
+    + ' mm window, measured from a photo), to leave room for the screen. The window is a little larger than the dots, so a thin strip of LCD '
+    + 'with no electrodes (' + P.lens.print.strip_mm.join(' × ') + ' mm) shows around them in the LCD-disabled colour, darker where the frame shades it. '
+    + 'No printed text or stripes, by design']] : []),
    ...(P.power_led ? [['Power light (circuit traced; values assumed)', 'battery rail → ' + P.power_led.circuit.resistor_ohm / 1000 + ' kΩ → '
     + P.power_led.circuit.zener_V + ' V zener → red LED (Gekkio, DMG-LCD-06): it glows only above about '
     + (P.power_led.circuit.zener_V + P.power_led.circuit.led_forward_V).toFixed(1) + ' V, so it dims as the batteries run down. '
