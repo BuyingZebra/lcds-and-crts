@@ -43,6 +43,8 @@ export function createView(el, on) {
   el.iconCrt.toggleAttribute('hidden', screen.family !== 'crt');
 
   el.profileLabel.textContent = family.picker;
+  // One screen per family: no picker. It comes back when a family has more than one.
+  el.profiles.parentElement.hidden = screensIn(screen.family).length < 2;
   el.profiles.replaceChildren(...screensIn(screen.family).map(other => {
    const button = Object.assign(document.createElement('button'), {type: 'button', textContent: other.short, title: other.label});
    button.setAttribute('aria-pressed', String(other.id === screen.id));

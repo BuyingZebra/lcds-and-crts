@@ -50,10 +50,13 @@ def app_smoke(page, base):
     for family in ids:
         page.click(f"[data-family={family}]")
         page.wait_for_timeout(600)
-        count = page.locator("#profiles button").count()
-        for i in range(count):
-            page.locator("#profiles button").nth(i).click()
-            page.wait_for_timeout(600)
+        # The picker shows only when a family has more than one screen.
+        buttons = page.locator("#profiles button")
+        picker = page.locator("#profiles").is_visible()
+        for i in range(buttons.count() if picker else 1):
+            if picker:
+                buttons.nth(i).click()
+                page.wait_for_timeout(600)
             screen = page.evaluate("window.lcdsAndCrts.screen.id")
             controls = page.locator("#device input").count()
             seen.append(f"{screen} ({controls} device controls)")
