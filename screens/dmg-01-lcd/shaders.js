@@ -37,7 +37,9 @@ export const MAX_POINTS = 4;
 export const UPDATE_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform sampler2D uContent;uniform highp usampler2D uQ0,uQ1,uMeta;
-uniform int uSteps,uInit,uN;uniform float uTscale,uCharge,uRelease,uSticking;
+uniform int uSteps,uInit,uN;uniform float uTscale,uCharge,uRelease,uSticking,uPointsPerMm,uHeightMm;
+// The driven area (mm from the top left: x0, y0, x1, y1); outside it the LCD has no electrodes.
+uniform vec4 uActive;
 ${COMMON}
 ${PALETTE}
 layout(location=0) out uvec4 oQ0;
@@ -52,6 +54,10 @@ int levelAt(uint word,int k){return int((word>>uint(2*k))&3u);}
 uint wordOf(uvec4 a,uvec4 b,int k){int w=k>>1;return w<4?a[w]:b[w-4];}
 float qAt(uvec4 a,uvec4 b,int k){return float((wordOf(a,b,k)>>uint(16*(k&1)))&65535u)/65535.0;}
 uint pack16(float q){return uint(clamp(q,0.0,1.0)*65535.0+0.5);}
+bool driven(ivec2 pt){
+ vec2 mm=vec2((float(pt.x)+0.5)/uPointsPerMm,uHeightMm-(float(pt.y)+0.5)/uPointsPerMm);
+ return mm.x>=uActive.x&&mm.y>=uActive.y&&mm.x<uActive.z&&mm.y<uActive.w;
+}
 void main(){
  ivec2 p=ivec2(gl_FragCoord.xy);
  int N=uN*uN;
@@ -59,7 +65,8 @@ void main(){
  uint next=0u;
  for(int j=0;j<${MAX_POINTS};j++)for(int i=0;i<${MAX_POINTS};i++){
   if(i>=uN||j>=uN)continue;
-  int level=int(texelFetch(uContent,p*uN+ivec2(i,j),0).r*3.0+0.5);
+  // Undriven LCD (the strip between the driven area and the lens window) reads level 0.
+  int level=driven(p*uN+ivec2(i,j))?int(texelFetch(uContent,p*uN+ivec2(i,j),0).r*3.0+0.5):0;
   next|=uint(level)<<uint(2*(j*uN+i));
  }
  uvec4 a=texelFetch(uQ0,p,0),b=texelFetch(uQ1,p,0),meta=texelFetch(uMeta,p,0);
@@ -78,6 +85,11 @@ void main(){
  for(int k=0;k<${MAX_POINTS * MAX_POINTS};k++){
   if(k>=N)break;
   int s=levelAt(next,k),was=levelAt(prev,k);
+  // A point with no electrode rests unpowered (coordinate 0), whatever the drive.
+  if(!driven(p*uN+ivec2(k%uN,k/uN))){
+   trans+=pass1(0.0);flatc+=color(0.0);
+   continue;
+  }
   uint bits=(wordOf(a,b,k)>>uint(16*(k&1)))&65535u;
   bool changed=s!=was;
   if(uInit==1){bits=pack16(uOff?0.0:targetQ(s));changed=false;}

@@ -17,18 +17,27 @@ import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratch
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, CELL_SAMPLES} from './shaders.js';
 import {cellGeometry} from './model.js';
 
-export const VERSION = '0.1.0';
+export const VERSION = '0.2.0';
 
 const MAX_STEPS_PER_FRAME = 8;     // DMG frames advanced in one display frame, at most
 const FIELD_PER_PIXEL = 2;         // light-field points per screen pixel, each way (the gaps are under a pixel wide)
 
 
 /** @returns {import('../contract.js').ScreenRenderer} */
-export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6} = {}) {
+/**
+ * Without options the canvas is the 160 x 144 grid. Under a printed lens
+ * (app/lens-mount.js lensRendererOptions) the canvas is the lens window,
+ * widthMm x heightMm, with the grid at active.x/y and an undriven strip of LCD
+ * around it; lens places the canvas on the lens for the scratches. Positions
+ * given to sample() stay in grid mm, from the grid's top left.
+ */
+export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6, widthMm, heightMm, active = null, lens = null} = {}) {
  let profile = checkProfile(initialProfile);
  let geometry = cellGeometry(profile);
  const frameHeightMm = () => profile.lens?.gap_mm ?? 1;
- const surface = createSurface(canvas, {widthMm: geometry.widthMm, heightMm: geometry.heightMm, maxPixels, canvasContent: false});
+ const gridAt = [active?.x ?? 0, active?.y ?? 0];
+ const lensOffset = lens?.offsetMm ?? [0, 0], lensSize = lens?.sizeMm ?? [widthMm ?? geometry.widthMm, heightMm ?? geometry.heightMm];
+ const surface = createSurface(canvas, {widthMm: widthMm ?? geometry.widthMm, heightMm: heightMm ?? geometry.heightMm, maxPixels, canvasContent: false});
  const gpu = createGPU(canvas, 'DMG-01 cells'), {gl} = gpu;
  const meter = createMeter();
 
@@ -157,6 +166,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   gl.uniform2f(p.u('uPitchMm'), geometry.pitchMm[0], geometry.pitchMm[1]);
   gl.uniform1f(p.u('uFill'), geometry.fill);
   gl.uniform1f(p.u('uGapShare'), 1 - geometry.fill * geometry.fill);
+  gl.uniform2f(p.u('uGridAt'), gridAt[0], gridAt[1]);
  }
 
 
@@ -259,7 +269,8 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
     gpu.bind(p, 14, 'uScratchIndex', res.scratchTex.index);
     gl.uniform1f(p.u('uScratchCell'), scratches.cellMm);
     gl.uniform1f(p.u('uScratchRough'), scratches.rough);
-    gl.uniform2f(p.u('uScratchOrigin'), scratches.origin[0], scratches.origin[1]);
+    // Scratches are in lens mm; this canvas starts lensOffset into the lens.
+    gl.uniform2f(p.u('uScratchOrigin'), scratches.origin[0] - lensOffset[0], scratches.origin[1] - lensOffset[1]);
    } else {
     // Unused, but every sampler must name a texture of its kind.
     for (const [u, name] of [[12, 'uScratchData'], [13, 'uScratchGrid'], [14, 'uScratchIndex']]) gpu.bind(p, u, name, res.drift);
@@ -309,6 +320,8 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
  return Object.freeze({
   get profile() { return profile; },
   get geometry() { return geometry; },
+  /** The canvas in mm (the grid, or the lens window around it) and where the grid sits in it. */
+  get canvasMm() { return {w: surface.widthMm, h: surface.heightMm, gridAt: gridAt.slice()}; },
   /** No picture input: the content is a drive level per cell (setLevels). */
   beginContent() { throw new Error('The DMG-01 cell screen takes drive levels per cell (setLevels), not a picture.'); },
   frame, resize, sample,
@@ -338,7 +351,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   get condition() { return condition; },
   setCondition(c) {
    condition = c === 'used' ? 'used' : 'box';
-   scratches = condition === 'box' ? null : lensScratches(profile, condition, [geometry.widthMm, geometry.heightMm]);
+   scratches = condition === 'box' ? null : lensScratches(profile, condition, lensSize);
    if (scratches && scratches.maxPerCell > MAX_PER_CELL) throw new Error('Too many scratches in one lens cell: ' + scratches.maxPerCell);
    if (res && !gpu.lost) res.scratchTex = scratches ? uploadScratches(gl, scratches, res.scratchTex ?? {}) : res.scratchTex;
   },

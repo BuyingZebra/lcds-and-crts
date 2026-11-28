@@ -608,6 +608,27 @@ export async function cellOptics() {
 }
 
 
+/** Under the lens the canvas is the window: outside the driven area the LCD has
+ * no electrodes, so it rests unpowered even where the art covers it. */
+export async function dmgUndriven() {
+ const P = await profileOf('dmg-01-stn');
+ const canvas = document.createElement('canvas');
+ document.body.append(canvas);
+ const active = {x: 2, y: 3, w: 40, h: 80};
+ const r = KINDS.dmg.createRenderer(canvas, {profile: P, widthMm: PANEL.w, heightMm: PANEL.h, active});
+ r.resize(...CSS, 1);
+ r.setGrain(false);
+ r.setScene([{shape: rectShape(0, 0, PANEL.w, PANEL.h, 3), matrix: [1, 0, 0, 1, 0, 0]}]);
+ let t = T0;
+ for (let k = 0; k < 60; k++) r.frame(t += 50);
+ const inside = r.sample(20, 40), left = r.sample(.5, 40), top = r.sample(20, 1);
+ r.dispose(); canvas.remove();
+ const ok = inside.shade === 3 && left.q === 0 && top.q === 0 && left.shade === 0 && top.shade === 0;
+ return [{name: 'DMG-01 LCD undriven strip rests unpowered under black art', ok,
+  detail: 'inside shade ' + inside.shade + ' q ' + inside.q.toFixed(3) + '; left strip q ' + left.q + ', top strip q ' + top.q}];
+}
+
+
 export async function runAll() {
- return [...await contract(), ...await dmgVector(), ...await dmgvParity(), ...await dmgvMovingEdge(), ...await dmgvFade(), ...await dmgGrain(), ...await dmgScratches(), ...await dmgPower(), ...await dmgvEdges(), ...await crtParity(), ...await spotBloom(), ...await resizeCarry(), ...await cellParity(), ...await cellOptics()];
+ return [...await contract(), ...await dmgVector(), ...await dmgvParity(), ...await dmgvMovingEdge(), ...await dmgvFade(), ...await dmgGrain(), ...await dmgScratches(), ...await dmgPower(), ...await dmgvEdges(), ...await dmgUndriven(), ...await crtParity(), ...await spotBloom(), ...await resizeCarry(), ...await cellParity(), ...await cellOptics()];
 }

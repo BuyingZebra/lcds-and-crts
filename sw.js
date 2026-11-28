@@ -3,7 +3,7 @@
  * every shipped file in ASSETS (a test checks that too). */
 'use strict';
 
-const VERSION = '0.37.1';
+const VERSION = '0.38.0';
 const CACHE_PREFIX = 'lcds-and-crts-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 
@@ -28,6 +28,7 @@ const ASSETS = Object.freeze([
  './app/controls.js',
  './app/info.js',
  './app/cells.js',
+ './app/lens-mount.js',
  './app/view.js',
  './app/diagnostics.js',
  // ---- Engine
@@ -36,6 +37,7 @@ const ASSETS = Object.freeze([
  './optics/room.js',
  './optics/scratches.js',
  './optics/aperture.js',
+ './optics/lens.js',
  './vector/geometry.js',
  './vector/svg.js',
  './vector/draw.js',

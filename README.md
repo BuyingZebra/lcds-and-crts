@@ -19,12 +19,12 @@ The DMG-01 LCD screen's Info tab also runs **the original panel**: the same DMG-
 
 - **Accuracy over invention.** Where a choice is between what looks logical and what is accurate to the hardware of its time, the hardware wins, decided by evidence (data, physics, photos and videos of real units).
 - **Content is designed beforehand** in the screen's own values. The screen takes it as given: no interpretation, rounding or redrawing. Anything outside the screen's values is refused with a message.
-- **Only the device's real controls** change the picture (the DMG-01's contrast wheel and LCD power; the 5151's brightness and contrast knobs). The room (light angle, direction, lamp size, temperature) is under *Surroundings*.
+- **Only the device's real controls** change the picture (the DMG-01's contrast wheel and power switch; the 5151's brightness and contrast knobs). The room (light angle, direction, lamp size, temperature) is under *Surroundings*.
 - **Clean at any zoom**, including pinch zoom.
 
 ## Content
 
-Both screens show the same vector **test card** (`content/test-card.svg`, made by `tools/vector_test_cards.py`): curves, arcs, rings 0.1–0.8 mm wide, hairlines down to 0.05 mm, both fill rules, a hole, overlaps, 1.6 mm text, and a Siemens star turning once every 12 s so moving edges show each screen's response. Every paint is one of the four drive greys (255, 170, 85, 0). `test-card-off-palette.svg` is the same card with a fifth grey and a gradient: the DMG-01 LCD screen must refuse it, and does.
+Both screens show the same vector **test card** (`content/test-card.svg`, made by `tools/vector_test_cards.py`), drawn for the DMG-01's real 47 × 43 mm active area: curves, arcs, rings 0.1–0.8 mm wide, hairlines down to 0.05 mm, both fill rules, a hole, overlaps, 1.2 mm text, and a Siemens star turning once every 12 s so moving edges show each screen's response. Every paint is one of the four drive greys (255, 170, 85, 0). `test-card-off-palette.svg` is the same card with a fifth grey and a gradient: the DMG-01 LCD screen must refuse it, and does.
 
 - The DMG-01 LCD screen draws the shapes directly on the GPU (`vector/`).
 - The P39 screen takes a picture, as its TTL video did: the card is painted in its four greys on a canvas (`content/scenes.js paintScene`) and read back as the monitor's four signal levels.
@@ -55,11 +55,26 @@ The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-di
 - Lens condition *Used*: seeded cleaning swirls, pocket and careless-use scratches, digs, micro-scratches and a scuff, sized from published measurements of scratched clear plastics; counts and lengths assumed (matched to a photo of a used Game Boy Pocket lens).
 - LCD power: relaxation to the unpowered colour with time constants from the source's clearing and darkening times.
 
+**Lens print and power light.** Both DMG-01 screens sit under the same lens (`optics/lens.js`, `app/lens-mount.js`), drawn on a canvas of its own over the screen's, as the print lies over the LCD.
+
+| | Value | Status |
+|---|---|---|
+| Print | 75 × 57 mm, black (as on the coloured models; grey DMGs print grey-slate), no text or stripes by design | Measured from an owner's photo of a real DMG, scaled from the window; a glass replacement lens is listed at 75 × 57 mm |
+| Window | 47.6 × 43.8 mm, 13.7 mm from the left, 7.2 mm from the top | Window size reported second-hand (±0.5 mm); position from the photo |
+| Corners | 13.8 mm bottom-right, about 1.5 mm elsewhere | Fitted to the photo |
+| Undriven strip | The 47 × 43 mm of dots centred in the window: 0.3 mm at the sides, 0.4 mm top and bottom of LCD with no electrodes, resting in the LCD-disabled colour | Derived. The photo shows a wider strip on the left, perhaps a replacement or off-centre panel; not modelled |
+| Ink | Diffuse reflectance 0.04, under the lens front's Fresnel reflection | Assumed (typical black ink) |
+| Power light | 3 mm red LED, 5.8 mm from the left, 21.7 mm from the top | Position from the photo; size assumed |
+
+The light's circuit, traced by Gekkio ([gb-schematics](https://github.com/Gekkio/gb-schematics), DMG-LCD-06): switched battery rail → 1 kΩ → 3.6 V zener → LED. The zener makes it a battery gauge: it glows only above about 5.3 V and dims as the batteries run down. Switched off, the rail's capacitors (100 µF on the CPU board, plus about 43 µF on the power converter, assumed on its input) are drained by the console's own load (about 70 mA, assumed from the quoted battery life) below that threshold in about 1.4 ms, so the light goes out within a frame while the screen fades as the crystal relaxes. The **Power** switch stands for the console's power switch: the LCD loses its drive and the light goes out.
+
+The glare and the scratches use one eye, one light and one set of scratches across the whole lens, so they run on across the window's edge. The window is brighter in glare than the print: there the light mirrors off the lens back and the LCD too.
+
 **Vector input.** Any SVG in, behaviour and colour out. Every paint must be one of the greys 255, 170, 85 or 0 at full opacity; each is looked up to its drive level, never rounded. Anything else (another grey, a colour, a gradient, partial opacity, text not converted to outlines, `<use>`, clipping, masks, dashes) is refused with the reasons shown. Shapes are drawn on the GPU at up to 4 × 4 points per screen pixel; every point keeps its own 16-bit crystal state, so a moving edge leaves each point its own history. One ion charge per pixel.
 
 ## The original panel (Info tab)
 
-`screens/dmg-01-cells/` and `app/cells.js`. The same DMG-01 panel model (`panels/dmg-01/`), laid out as the real panel was:
+`screens/dmg-01-cells/` and `app/cells.js`. The same DMG-01 panel model (`panels/dmg-01/`), under the same lens, print and power light as the DMG-01 LCD screen, laid out as the real panel was:
 
 | | Value | Status |
 |---|---|---|
@@ -108,10 +123,10 @@ It has no controls. It runs under `app/defaults.js`, never under a visitor's set
 
 ```
 index.html, sw.js, manifest.webmanifest   the page and its offline worker
-app/        the app: screens on offer, defaults, controls, Info tab, cell view, diagnostics
+app/        the app: screens on offer, defaults, controls, Info tab, cell view, lens mount, diagnostics
 panels/     each physical panel's data and physics, shared by its screens (dmg-01/)
 screens/    each screen's renderer: dmg-01-lcd/, dmg-01-cells/, crt/ (+ contract.js)
-optics/     the room: light direction, glare, bezel shadow, lens scratches, colour stripes
+optics/     the room: light direction, glare, bezel shadow, lens scratches, the lens print and power light, colour stripes
 vector/     SVG in, exact geometry, GPU drawing
 gpu/        WebGL2 plumbing and shared GLSL
 content/    the test cards and how they are placed

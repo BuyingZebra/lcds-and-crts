@@ -17,7 +17,7 @@ import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratch
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, MAX_POINTS} from './shaders.js';
 import {createVectorPainter} from '../../vector/draw.js';
 
-export const VERSION = '0.11.0';
+export const VERSION = '0.12.0';
 
 const MAX_STEPS_PER_FRAME = 8;     // DMG frames advanced in one display frame, at most
 const POINT_PITCH_MM = .025;       // points no further apart than this on the panel (40 per mm)
@@ -25,7 +25,16 @@ const POINT_BUDGET = 2.4e7;        // points in all (one byte each, plus a stenc
 
 
 /** @returns {import('../contract.js').ScreenRenderer} */
-export function createRenderer(canvas, {profile: initialProfile, widthMm, heightMm, maxPixels = 6e6, bezelLipMm = 1} = {}) {
+/**
+ * widthMm x heightMm is the canvas: the panel, or under a printed lens the lens
+ * window (optics/lens.js). Shapes, sample() and the scene are in those mm.
+ * active: the driven area within it, {x, y, w, h} mm (default: all of it); the
+ * rest is an undriven strip of LCD that rests unpowered, whatever the drive.
+ * lens: {offsetMm: [x, y], sizeMm: [w, h]}: where the canvas sits on the lens
+ * and the lens's size, so the lens scratches are the same set as the frame's. */
+export function createRenderer(canvas, {profile: initialProfile, widthMm, heightMm, maxPixels = 6e6, bezelLipMm = 1, active = null, lens = null} = {}) {
+ const activeMm = active ?? {x: 0, y: 0, w: widthMm, h: heightMm};
+ const lensOffset = lens?.offsetMm ?? [0, 0], lensSize = lens?.sizeMm ?? [widthMm, heightMm];
  // The frame printed on the lens's underside sits an air gap above the LCD.
  const frameHeightMm = () => profile.lens?.gap_mm ?? bezelLipMm;
  let profile = checkProfile(initialProfile);
@@ -226,6 +235,9 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
     bindColor(p);
     bindFade(p, init === 1 ? 0 : steps);
     gl.uniform1i(p.u('uN'), points);
+    gl.uniform4f(p.u('uActive'), activeMm.x, activeMm.y, activeMm.x + activeMm.w, activeMm.y + activeMm.h);
+    gl.uniform1f(p.u('uPointsPerMm'), pxPerMm * points);
+    gl.uniform1f(p.u('uHeightMm'), H / pxPerMm);
     gl.uniform1i(p.u('uSteps'), init === 1 ? 0 : steps);
     gl.uniform1i(p.u('uInit'), init);
     gl.uniform1f(p.u('uTscale'), temperatureScale(profile, celsius));
@@ -294,7 +306,8 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
     gpu.bind(p, 14, 'uScratchIndex', res.scratchTex.index);
     gl.uniform1f(p.u('uScratchCell'), scratches.cellMm);
     gl.uniform1f(p.u('uScratchRough'), scratches.rough);
-    gl.uniform2f(p.u('uScratchOrigin'), scratches.origin[0], scratches.origin[1]);
+    // Scratches are in lens mm; this canvas starts lensOffset into the lens.
+    gl.uniform2f(p.u('uScratchOrigin'), scratches.origin[0] - lensOffset[0], scratches.origin[1] - lensOffset[1]);
    } else {
     // Unused, but every sampler must name a texture of its kind.
     for (const [u, name] of [[12, 'uScratchData'], [13, 'uScratchGrid'], [14, 'uScratchIndex']]) gpu.bind(p, u, name, res.drift);
@@ -390,7 +403,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   get condition() { return condition; },
   setCondition(c) {
    condition = c === 'used' ? 'used' : 'box';
-   scratches = condition === 'box' ? null : lensScratches(profile, condition, [widthMm, heightMm]);
+   scratches = condition === 'box' ? null : lensScratches(profile, condition, lensSize);
    if (scratches && scratches.maxPerCell > MAX_PER_CELL) throw new Error('Too many scratches in one lens cell: ' + scratches.maxPerCell);
    if (res && !gpu.lost) res.scratchTex = scratches ? uploadScratches(gl, scratches, res.scratchTex ?? {}) : res.scratchTex;
   },
@@ -402,6 +415,8 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   get contrast() { return contrast; },
   setContrast(c) { contrast = clamp(Number(c), profile.contrast.min, profile.contrast.max); },
 
+  /** The driven area within the canvas (mm); outside it the LCD is undriven. */
+  get active() { return {...activeMm}; },
   info() {
    return {version: VERSION, stateFormat: 'per point: 16-bit state, 2-bit level; per pixel: ion charge', retention: true,
     width: surface.W, height: surface.H, pxPerMm: surface.pxPerMm, fps: meter.fps, input: 'vector',

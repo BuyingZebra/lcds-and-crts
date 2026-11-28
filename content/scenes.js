@@ -12,8 +12,13 @@
 
 import {DRIVE_GREYS} from '../vector/geometry.js';
 
-/** The panel the test card is drawn for (tools/vector_test_cards.py: 480 × 920 units, 10 per mm). */
-export const PANEL = Object.freeze({w: 48, h: 92});
+/** The panel the test card is drawn for: the DMG-01's active area, 47 × 43 mm
+ * (tools/vector_test_cards.py: 470 × 430 units, 10 per mm). */
+export const PANEL = Object.freeze({w: 47, h: 43});
+
+/** Where the turning star sits on the card (card units): its circle's centre, and
+ * the star's diameter, 10 units inside the circle (tools/vector_test_cards.py STAR_*). */
+const STAR = Object.freeze({cx: 362, cy: 128, d: 164});
 
 /** STAR_PERIOD_MS: one turn of the star. Moving edges show each screen's response. */
 const STAR_PERIOD_MS = 12000;
@@ -25,9 +30,9 @@ export function cardScene(card, star, timeMs) {
  for (const shape of card.shapes) out.push({shape, matrix: [sx, 0, 0, sy, 0, 0]});
  if (star) {
   const a = timeMs / STAR_PERIOD_MS * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
-  // The star fills a 236-unit circle centred at (240, 330) on the card; its own
-  // centre is (h, h) once its viewBox origin is moved to (0, 0).
-  const k = 236 * sx / star.width, cx = 240 * sx, cy = 330 * sy, h = star.width / 2;
+  // The star fills its circle on the card (STAR); its own centre is (h, h) once
+  // its viewBox origin is moved to (0, 0).
+  const k = STAR.d * sx / star.width, cx = STAR.cx * sx, cy = STAR.cy * sy, h = star.width / 2;
   out.push(...star.shapes.map(shape => ({shape, matrix: [k * c, k * s, -k * s, k * c,
    cx - k * (c * h - s * h), cy - k * (s * h + c * h)]})));
  }

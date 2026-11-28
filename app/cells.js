@@ -8,6 +8,7 @@
 
 import {createRenderer, blinkingSquare} from '../screens/dmg-01-cells/index.js';
 import {DEFAULTS} from './defaults.js';
+import {lensRendererOptions, createLensMount} from './lens-mount.js';
 
 /** The screen id whose knobs the cell screen shares: the same panel. */
 export const CELL_KNOBS_FROM = 'dmg-01-lcd';
@@ -24,18 +25,23 @@ export function applyDefaults(renderer, profile) {
  renderer.setContrast(knobs.contrast ?? profile.contrast.value);
 }
 
-/** The cell screen on a canvas: frame(now) advances it, fit() sizes it to its box. */
+/** The cell screen on a canvas, under the same lens frame as the DMG-01 LCD
+ * screen: frame(now) advances it, fit() sizes it to its box. */
 export function createCellView(canvas, profile) {
- const renderer = createRenderer(canvas, {profile});
+ const box = canvas.parentElement;
+ const holder = document.createElement('div');
+ canvas.replaceWith(holder);
+ holder.append(canvas);
+ const renderer = createRenderer(canvas, {profile, ...lensRendererOptions(profile)});
  applyDefaults(renderer, profile);
+ const mount = createLensMount(holder, canvas, profile);
  let start = null, running = false;
 
  function fit() {
-  const box = canvas.parentElement;
   if (!box?.clientWidth) return;
-  const s = getComputedStyle(box), g = renderer.geometry;
+  const s = getComputedStyle(box), g = mount.geometry;
   const w = box.clientWidth - parseFloat(s.paddingLeft) - parseFloat(s.paddingRight);
-  renderer.resize(w, w * g.heightMm / g.widthMm, window.devicePixelRatio || 1);
+  mount.fit(w, w * g.print.h / g.print.w, window.devicePixelRatio || 1, (cw, ch, dpr) => renderer.resize(cw, ch, dpr));
  }
 
  function tick(now) {
@@ -44,6 +50,7 @@ export function createCellView(canvas, profile) {
   // The square starts on, so the first thing seen is a cell switching.
   renderer.setLevels(blinkingSquare(renderer.geometry, now - start));
   renderer.frame(now);
+  mount.sync(renderer, now);
   requestAnimationFrame(tick);
  }
 
@@ -52,6 +59,6 @@ export function createCellView(canvas, profile) {
   /** Run while visible; stopped, it keeps its last picture and resumes from where the panel was. */
   start() { if (running) return; running = true; fit(); requestAnimationFrame(tick); },
   stop() { running = false; },
-  dispose() { running = false; renderer.dispose(); }
+  dispose() { running = false; mount.dispose(); renderer.dispose(); holder.replaceWith(canvas); }
  });
 }

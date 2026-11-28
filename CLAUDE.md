@@ -15,6 +15,8 @@ Physically based simulations of real screens, moving toward a professional produ
 - **Shared:** each panel's data and physics (`panels/dmg-01/`: drive voltages, colours, response, temperature, wheel, resting states, sticking, power) and the room/optics (`optics/`, `gpu/glsl.js`). Behaviour, colours and voltage must stay consistent between the DMG-01 screens.
 - **Separate:** renderers. No screen imports another screen; a screen imports only its panel and the shared layers.
 - **Defaults:** `app/defaults.js` is the one source. The vector screen's controls start from it and Reset returns to it; a visitor's changes stay in their session and never reach the cell screen. An improved default reaches both screens on the next release.
+- **Frame (v0.38):** both DMG-01 screens sit under one lens (`optics/lens.js`, `app/lens-mount.js`): 75 × 57 mm black print, 47.6 × 43.8 mm window, 13.8 mm bottom-right corner, power light; **no printed text, stripes or trademarks**. The frame canvas lies over the screen's canvas (clear in the window): under it, Chrome hid a strip of the frame. The test card is drawn for the real 47 × 43 mm active area, centred in the window with an undriven strip around it.
+- **Power light:** follows the Power switch through Gekkio's traced circuit (rail → 1 kΩ → 3.6 V zener → LED). Physics says it goes out in about 1.4 ms (the console drains the capacitors), so it snaps off. The owner asked for a capacitor fade; told them the circuit gives none and offered an artistic, labelled fade as an option (undecided).
 - **Content:** the vector test card on both screens. No Tetris (or other game content) until a clean implementation is engineered. No third-party game art or trademarks (Retro Display Lab's Tetris screenshots are not licensed for use).
 - **Cell-only behaviour** (aperture, gaps, scan timing) is researched from Retro Display Lab (`reference/aperture-geometry.mjs`, `scanout-timing.mjs`, `ionic-retention.mjs`, `docs/research/dmg-01.md`), with assumed values labelled where nothing is published.
 
@@ -40,6 +42,7 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 
 ## Open items
 
+0. Decide: power light accurate (snaps off) or an artistic fade (labelled). Grey-slate print (grey DMG) as an option to black.
 1. Cell screen research: row-by-row scan timing (include only if visible), cell edge sharpness through glass and lens, and the aperture fill (0.875 is from an idealised drawing; the darkest shades' red cannot balance at that fill, which hints it is too small).
 2. Hand-made authentic art for the cell screen (owner).
 3. Identify how the DMG-01 LCD screen differs from the original cell panel.

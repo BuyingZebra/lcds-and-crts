@@ -37,7 +37,7 @@ export const CELL_SAMPLES = 4;
 
 const CELLS = `
 uniform sampler2D uState;
-uniform ivec2 uCells;uniform vec2 uPitchMm;uniform float uFill,uGapShare;
+uniform ivec2 uCells;uniform vec2 uPitchMm,uGridAt;uniform float uFill,uGapShare;
 // A cell's own colour (model.js dotColor): the measured colour is the average over
 // a cell and its share of the gaps, so the gaps' unpowered colour is taken out.
 vec3 dotColor(float c){return max((color(c)-uGapShare*color(0.0))/(1.0-uGapShare),vec3(0.0));}
@@ -49,12 +49,15 @@ float cover1(float x,float foot){
  for(int k=-1;k<=1;k++){float f=float(k);s+=max(min(b,hi+f)-max(a,lo+f),0.0);}
  return clamp(s/foot,0.0,1.0);
 }
-// One pass of light through the panel at a point (mm from the top left), over a
-// footprint (mm): the cell's state where its aperture is, the unpowered rest in the gaps.
+// One pass of light through the panel at a point (canvas mm from the top left), over
+// a footprint (mm): the cell's state where its aperture is, the unpowered rest in the
+// gaps and in the undriven strip outside the grid (which starts at uGridAt).
 vec3 transAt(vec2 mm,vec2 footMm){
- vec2 c=mm/uPitchMm;
+ vec2 c=(mm-uGridAt)/uPitchMm;
  ivec2 cell=clamp(ivec2(floor(c)),ivec2(0),uCells-1);
- float cov=cover1(c.x,footMm.x/uPitchMm.x)*cover1(c.y,footMm.y/uPitchMm.y);
+ vec2 n=vec2(uCells);
+ float inGrid=step(0.0,c.x)*step(0.0,c.y)*step(c.x,n.x)*step(c.y,n.y);
+ float cov=inGrid*cover1(c.x,footMm.x/uPitchMm.x)*cover1(c.y,footMm.y/uPitchMm.y);
  return mix(pass1(0.0),sqrt(dotColor(texelFetch(uState,cell,0).a)),cov);
 }`;
 

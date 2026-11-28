@@ -6,10 +6,15 @@
  *
  * Every screen shows the same content, a vector test card (content/): a screen
  * that takes shapes gets them as they are (renderer.setScene); a screen that
- * takes a picture gets the same shapes painted in their drive greys. */
+ * takes a picture gets the same shapes painted in their drive greys.
+ *
+ * A screen whose profile has a printed lens (the DMG-01) sits under it: the
+ * lens frame is drawn around the canvas (app/lens-mount.js), the canvas is the
+ * lens window, and the content lands on the driven area inside it. */
 
 import {kindOf} from './screens.js';
 import {PANEL, cardScene, paintScene} from '../content/scenes.js';
+import {lensRendererOptions, onWindow, createLensMount} from './lens-mount.js';
 
 const STAGE_MARGIN_PX = 24;
 const PINCH_SETTLE_MS = 200;       // redraw at the new resolution once a pinch has paused this long
@@ -25,7 +30,11 @@ const pixelRatio = () => (window.devicePixelRatio || 1) * Math.max(1, window.vis
  * @param {Object<string, {width, height, shapes, problems}>} cards  test cards (vector/svg.js) by name; 'star' is the turning star
  */
 export function createStage({stage, bezel, canvas, error}, cards) {
- let renderer = null, screen = null, fittedRatio = 0, refit = null;
+ let renderer = null, screen = null, fittedRatio = 0, refit = null, mount = null, profileNow = null;
+ // The lens and the screen's canvas go in a holder of their own inside the bezel.
+ const holder = document.createElement('div');
+ canvas.replaceWith(holder);
+ holder.append(canvas);
  let shown = 'card';               // the name of the test card on show
 
 
@@ -47,7 +56,7 @@ export function createStage({stage, bezel, canvas, error}, cards) {
  }
 
  /** The scene for this moment: the card and its star, or nothing if the card is refused. */
- const scene = now => refusal(shown) ? [] : cardScene(cards[shown], cards.star, now);
+ const scene = now => refusal(shown) ? [] : onWindow(cardScene(cards[shown], cards.star, now), profileNow);
 
 
  // ---- Which screen is shown -------------------------------------------------
@@ -55,18 +64,23 @@ export function createStage({stage, bezel, canvas, error}, cards) {
  /** Show a screen with its (already loaded) profile. */
  function show(next, profile) {
   const kind = kindOf(next);
-  if (renderer && screen.kind === next.kind) {
+  const lens = lensRendererOptions(profile);
+  if (renderer && screen.kind === next.kind && Boolean(lens) === Boolean(mount)) {
    renderer.setProfile(profile);
   } else {
    if (renderer) {
+    mount?.dispose();
+    mount = null;
     renderer.dispose();
     const fresh = canvas.cloneNode(false);
     canvas.replaceWith(fresh);
     canvas = fresh;
    }
-   renderer = kind.createRenderer(canvas, {profile, widthMm: PANEL.w, heightMm: PANEL.h});
+   renderer = kind.createRenderer(canvas, {profile, widthMm: PANEL.w, heightMm: PANEL.h, ...lens});
+   if (lens) mount = createLensMount(holder, canvas, profile);
    fit();
   }
+  profileNow = profile;
   screen = next;
   showContent(shown);
  }
@@ -83,10 +97,9 @@ export function createStage({stage, bezel, canvas, error}, cards) {
   const s = getComputedStyle(bezel);
   const padX = parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
   const padY = parseFloat(s.paddingTop) + parseFloat(s.paddingBottom);
-  renderer.resize(
-   Math.max(40, stage.clientWidth - STAGE_MARGIN_PX - padX),
-   Math.max(40, stage.clientHeight - STAGE_MARGIN_PX - padY),
-   fittedRatio);
+  const w = Math.max(40, stage.clientWidth - STAGE_MARGIN_PX - padX), h = Math.max(40, stage.clientHeight - STAGE_MARGIN_PX - padY);
+  if (mount) mount.fit(w, h, fittedRatio, (cw, ch, dpr) => renderer.resize(cw, ch, dpr));
+  else renderer.resize(w, h, fittedRatio);
  }
 
  /** Refit once the zoom has settled: resizing during a pinch would redraw every frame. */
@@ -110,6 +123,7 @@ export function createStage({stage, bezel, canvas, error}, cards) {
   else paintScene(renderer.beginContent(), scene(now));
   const t = performance.now();
   renderer.frame(now);
+  mount?.sync(renderer, now);
   return performance.now() - t;
  }
 
@@ -119,6 +133,8 @@ export function createStage({stage, bezel, canvas, error}, cards) {
   get content() { return shown; },
   get renderer() { return renderer; },
   get screen() { return screen; },
-  get canvas() { return canvas; }
+  get canvas() { return canvas; },
+  /** The lens around the screen, if it has one (app/lens-mount.js). */
+  get lens() { return mount; }
  });
 }

@@ -25,9 +25,10 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // GPU kit
 // ===========================================================================
 
-/** @param {HTMLCanvasElement} canvas @param {string} name used in error messages */
-export function createGPU(canvas, name) {
- const gl = canvas.getContext('webgl2', CONTEXT_OPTIONS);
+/** @param {HTMLCanvasElement} canvas @param {string} name used in error messages
+ * @param {{alpha?:boolean}} [options] alpha: a transparent canvas (a lens frame over the page) */
+export function createGPU(canvas, name, {alpha = false} = {}) {
+ const gl = canvas.getContext('webgl2', {...CONTEXT_OPTIONS, alpha});
  if (!gl) throw new Error('This browser does not provide WebGL2, which the ' + name + ' renderer needs.');
 
  let vao = null, lost = false, onRestored = () => {};
