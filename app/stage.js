@@ -18,6 +18,7 @@ import {lensRendererOptions, onWindow, createLensMount} from './lens-mount.js';
 import {lensGeometry} from '../optics/lens.js';
 
 const STAGE_MARGIN_PX = 24;
+const MAX_HEIGHT = .88;           // a framed screen is at most this share of the window tall
 const PANEL_MM = [PANEL.w, PANEL.h];    // the vector screen's panel: the lens frame is fitted around it
 const PINCH_SETTLE_MS = 200;       // redraw at the new resolution once a pinch has paused this long
 
@@ -36,6 +37,7 @@ const pixelRatio = () => (window.devicePixelRatio || 1) * Math.max(1, window.vis
 export function createStage({stage, bezel, canvas, error}, cards, frameProfile = null) {
  // The panel and its frame (mm): the scale that fits them in the stage sets every screen's size.
  const frame = frameProfile && lensGeometry(frameProfile, PANEL_MM, 'screen');
+ if (frame) stage.classList.add('framed');
  let renderer = null, screen = null, fittedRatio = 0, refit = null, mount = null, profileNow = null;
  // The lens and the screen's canvas go in a holder of their own inside the bezel.
  const holder = document.createElement('div');
@@ -105,10 +107,14 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
   const padY = parseFloat(s.paddingTop) + parseFloat(s.paddingBottom);
   const W = Math.max(40, stage.clientWidth - STAGE_MARGIN_PX), H = Math.max(40, stage.clientHeight - STAGE_MARGIN_PX);
   if (frame) {
-   // One scale for every screen: the panel with the frame around it fits the stage.
-   // A framed screen draws its frame outside the panel; any other screen draws just the panel
-   // at the same size (its own bezel fits in the room the frame would take).
-   const k = Math.min(W / frame.print.w, H / frame.print.h);
+   // One scale for every screen: the panel with the frame around it fills the stage's
+   // width (no well around it), at most MAX_HEIGHT of the window tall. A framed screen
+   // draws its frame outside the panel; any other screen draws just the panel at the same
+   // size (its own bezel fits in the room the frame would take). The stage takes the height.
+   const full = stage.clientWidth, maxH = window.innerHeight * MAX_HEIGHT;
+   const k = Math.min(full / frame.print.w, maxH / frame.print.h);
+   const height = Math.ceil(frame.print.h * k) + 'px';
+   if (stage.style.height !== height) stage.style.height = height;
    if (mount) mount.fit(frame.print.w * k, frame.print.h * k, fittedRatio, (cw, ch, dpr) => renderer.resize(cw, ch, dpr));
    else renderer.resize(PANEL.w * k, PANEL.h * k, fittedRatio);
   } else if (mount) mount.fit(W - padX, H - padY, fittedRatio, (cw, ch, dpr) => renderer.resize(cw, ch, dpr));

@@ -41,6 +41,10 @@ export function createLensMount(holder, screenCanvas, profile, activeMm, style =
  frameCanvas.className = 'lens-frame';
  frameCanvas.setAttribute('aria-hidden', 'true');
  holder.classList.add('lens-mount');
+ // A dark backing under the window, a pixel larger all round: the screen's canvas is
+ // whole CSS pixels and can fall short of the window, and the page must never show there.
+ const backing = Object.assign(document.createElement('div'), {className: 'lens-backing'});
+ holder.prepend(backing);
  holder.append(frameCanvas);
  screenCanvas.classList.add('lens-screen');
  const frame = createLensFrame(frameCanvas, profile, activeMm, style);
@@ -59,6 +63,9 @@ export function createLensMount(holder, screenCanvas, profile, activeMm, style =
   resizeScreen(g.window.w * k, g.window.h * k, dpr);
   screenCanvas.style.left = Math.round(g.window.x * k) + 'px';
   screenCanvas.style.top = Math.round(g.window.y * k) + 'px';
+  const x0 = Math.floor(g.window.x * k) - 1, y0 = Math.floor(g.window.y * k) - 1;
+  Object.assign(backing.style, {left: x0 + 'px', top: y0 + 'px',
+   width: (Math.ceil((g.window.x + g.window.w) * k) + 1 - x0) + 'px', height: (Math.ceil((g.window.y + g.window.h) * k) + 1 - y0) + 'px'});
   if (label) {
    // Centred under the light, 1.6 mm tall (assumed print size).
    label.style.left = (g.led.x * k).toFixed(1) + 'px';
@@ -89,6 +96,7 @@ export function createLensMount(holder, screenCanvas, profile, activeMm, style =
   dispose() {
    frame.dispose();
    frameCanvas.remove();
+   backing.remove();
    label?.remove();
    holder.classList.remove('lens-mount');
    holder.style.width = holder.style.height = '';
