@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="lcds-and-crts-version" content="0.37.0">
+<meta name="lcds-and-crts-version" content="0.37.1">
 <meta name="theme-color" content="#e8e3da">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -87,11 +87,12 @@ body.crt #panel{border-radius:8px;box-shadow:0 0 0 2px #000a}
 
 /* ---------- Controls ---------- */
 .controls-head{display:flex;align-items:center;gap:12px}
-.switch{display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px 0;font-size:12px;letter-spacing:.16em;text-transform:uppercase}
-.switch .track{width:52px;height:30px;border-radius:15px;background:var(--stone);position:relative;transition:background .15s}
-.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fbf9f5;box-shadow:0 1px 3px #0004;transition:transform .15s}
+.switch{display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px 0;font-size:12px;letter-spacing:.16em;text-transform:uppercase;text-align:left;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.switch .track{flex:none;width:52px;height:30px;border-radius:15px;background:var(--stone);position:relative;transition:background .25s cubic-bezier(.4,0,.2,1)}
+.switch .track::after{content:"";position:absolute;top:3px;left:3px;width:24px;height:24px;border-radius:50%;background:#fbf9f5;box-shadow:0 1px 3px #0004;transition:transform .25s cubic-bezier(.4,0,.2,1)}
 .switch[aria-checked="true"] .track{background:var(--dark)}
 .switch[aria-checked="true"] .track::after{transform:translateX(22px)}
+@media (prefers-reduced-motion:reduce){.switch .track,.switch .track::after{transition:none}}
 .btn{margin-left:auto;min-height:38px;padding:6px 14px;border:1.5px solid var(--line);border-radius:10px;background:var(--well);font-size:11px;letter-spacing:.16em;text-transform:uppercase}
 .btn:active{background:var(--dark);color:var(--dark-ink)}
 .group{border-top:1.5px solid var(--line);margin-top:14px;padding-top:12px}
