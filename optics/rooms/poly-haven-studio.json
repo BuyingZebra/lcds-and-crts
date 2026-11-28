@@ -1,0 +1,14 @@
+{
+ "name": "Poly Haven Studio",
+ "source": "https://polyhaven.com/a/poly_haven_studio",
+ "licence": "CC0 (Poly Haven: free for any purpose; a link back is appreciated)",
+ "file": "poly-haven-studio.hdr",
+ "projection": "azimuthal equidistant around the zenith: the image centre is straight up, the rim radius_deg from it; image x = east-west as the HDRI's longitude 0 runs, y down",
+ "radius_deg": 45.0,
+ "irradiance_up_rgb": [
+  2.83482,
+  2.76459,
+  2.90562
+ ],
+ "note": "Cut from the 4K equirectangular HDRI (4096 x 2048) at its original orientation, 3 x 3 supersampled. irradiance_up_rgb is the light the whole room puts on an upward-facing surface (integral of radiance times cos theta over the upper hemisphere), from the full HDRI, used to express reflections relative to a white diffuser in the same room."
+}

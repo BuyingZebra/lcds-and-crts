@@ -16,6 +16,7 @@ import {kindOf} from './screens.js';
 import {PANEL, cardScene, paintScene} from '../content/scenes.js';
 import {lensRendererOptions, onWindow, createLensMount} from './lens-mount.js';
 import {lensGeometry} from '../optics/lens.js';
+import {withRoom} from './room.js';
 
 const STAGE_MARGIN_PX = 24;
 const MAX_HEIGHT = .88;           // a framed screen is at most this share of the window tall
@@ -85,6 +86,8 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
     canvas = fresh;
    }
    renderer = kind.createRenderer(canvas, {profile, widthMm: PANEL.w, heightMm: PANEL.h, ...lens});
+   const made = renderer;
+   withRoom(room => { if (renderer === made) made.setRoom?.(room); });
    if (lens) mount = createLensMount(holder, canvas, profile, PANEL_MM);
    fit();
   }

@@ -23,6 +23,7 @@
 import {BEZEL_STEP, FRESNEL, TO_SRGB, BLUR_FS} from '../../gpu/glsl.js';
 import {PALETTE, LENS, GRAIN} from '../../panels/dmg-01/glsl.js';
 import {SCRATCH_GLSL} from '../../optics/scratches.js';
+import {ENV_GLSL} from '../../optics/env.js';
 
 export {BLUR_FS};
 export {UPDATE_FS} from '../../panels/dmg-01/glsl.js';
@@ -98,6 +99,7 @@ ${FRESNEL}
 ${LENS}
 ${GRAIN}
 ${SCRATCH_GLSL}
+${ENV_GLSL}
 ${TO_SRGB}
 vec4 field(vec2 mm){return texture(uField,vec2(mm.x/uPanelMm.x,1.0-mm.y/uPanelMm.y));}
 void main(){
@@ -122,6 +124,8 @@ void main(){
  float d=acos(clamp(dot(m,uLight),-1.0,1.0));
  float g=lensReflectance(v.z)*exp(-d*d/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm;
  // Scratches on the lens front (condition 'used'): seen where the eye's ray crosses the lens.
- if(uLensN>1.0)g+=scratchesGlint(pos.xy+uLensHeight*v.xy/max(v.z,1e-3),pixelMm,v,uLight,uGlareSigma,uGlareNorm,uLensN);
- o=vec4(toSRGB((r+vec3(g))*uExposure),1.0);
+ vec3 glare=vec3(g);
+ if(uEnvOn){vec3 ve=normalize(uEnvEye-pos);glare=lensReflectance(ve.z)*envRadiance(vec3(-ve.x,-ve.y,ve.z));}
+ if(uLensN>1.0)glare+=vec3(scratchesGlint(pos.xy+uLensHeight*v.xy/max(v.z,1e-3),pixelMm,v,uLight,uGlareSigma,uGlareNorm,uLensN));
+ o=vec4(toSRGB((r+glare)*uExposure),1.0);
 }`;

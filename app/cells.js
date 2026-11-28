@@ -9,6 +9,7 @@
 import {createRenderer, blinkingSquare} from '../screens/dmg-01-cells/index.js';
 import {DEFAULTS} from './defaults.js';
 import {lensRendererOptions, createLensMount} from './lens-mount.js';
+import {withRoom} from './room.js';
 
 /** The screen id whose knobs the cell screen shares: the same panel. */
 export const CELL_KNOBS_FROM = 'dmg-01-lcd';
@@ -35,6 +36,7 @@ export function createCellView(canvas, profile) {
  const renderer = createRenderer(canvas, {profile, ...lensRendererOptions(profile, undefined, 'info')});
  applyDefaults(renderer, profile);
  const mount = createLensMount(holder, canvas, profile, undefined, 'info');
+ const stopRoom = withRoom(room => renderer.setRoom(room));
  let start = null, running = false;
 
  function fit() {
@@ -59,6 +61,6 @@ export function createCellView(canvas, profile) {
   /** Run while visible; stopped, it keeps its last picture and resumes from where the panel was. */
   start() { if (running) return; running = true; fit(); requestAnimationFrame(tick); },
   stop() { running = false; },
-  dispose() { running = false; mount.dispose(); renderer.dispose(); holder.replaceWith(canvas); }
+  dispose() { running = false; stopRoom(); mount.dispose(); renderer.dispose(); holder.replaceWith(canvas); }
  });
 }

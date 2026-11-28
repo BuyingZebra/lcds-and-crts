@@ -22,6 +22,7 @@ import {createGPU, createSurface} from '../gpu/webgl.js';
 import {FRESNEL, TO_SRGB} from '../gpu/glsl.js';
 import {directionVector, glareSigma, glareNorm, glareShown} from './room.js';
 import {SCRATCH_GLSL, lensScratches, uploadScratches, MAX_PER_CELL} from './scratches.js';
+import {ENV_GLSL, bindEnv, createEnvTexture, envEye} from './env.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
@@ -149,6 +150,7 @@ float fresnelN(float ci,float n){
  return 0.5*(rs*rs+rp*rp);
 }
 ${SCRATCH_GLSL}
+${ENV_GLSL}
 ${TO_SRGB}
 // Signed distance to the print's outline: a rectangle with four equal rounded corners.
 float outline(vec2 q){
@@ -193,7 +195,8 @@ void main(){
     // The lamp mirrored in the dome's glossy surface.
     vec3 hv=normalize(uLight+v);
     float a=acos(clamp(dot(n,hv),-1.0,1.0));
-    col+=vec3(0.9)*fresnelN(max(dot(n,v),0.0),1.5)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm*0.25*lit;
+    if(uEnvOn){vec3 ve=normalize(uEnvEye-vec3(q,0.0));col+=fresnelN(max(dot(n,ve),0.0),1.5)*envRadiance(reflect(-ve,n));}
+    else col+=vec3(0.9)*fresnelN(max(dot(n,v),0.0),1.5)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm*0.25*lit;
    } else {
     // Between the dome and the rim: the dark hole in the case, a little red light spilling in.
     col=vec3(0.012,0.010,0.010)+uLed1*vec3(1.0,0.06,0.02)*0.08;
@@ -206,10 +209,12 @@ void main(){
  // The lens front mirrors the room light; scratches on it catch the lamp.
  vec3 m=vec3(-v.x,-v.y,v.z);
  float a=acos(clamp(dot(m,uLight),-1.0,1.0));
- float g=fresnel(v.z)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm;
- g+=scratchesGlint(q,pix,v,uLight,uGlareSigma,uGlareNorm,uFront);
+ vec3 glare=vec3(fresnel(v.z)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm);
+ // The room mirrored in the lens front, seen from the reflections' eye.
+ if(uEnvOn){vec3 ve=normalize(uEnvEye-vec3(q,0.0));glare=fresnel(ve.z)*envRadiance(vec3(-ve.x,-ve.y,ve.z));}
+ glare+=vec3(scratchesGlint(q,pix,v,uLight,uGlareSigma,uGlareNorm,uFront));
  // Premultiplied alpha (createGPU's alpha canvas): colour times coverage.
- o=vec4(toSRGB((r+vec3(g))*uExposure)*inside,inside);
+ o=vec4(toSRGB((r+glare)*uExposure)*inside,inside);
 }`;
 
 /** The lens print on a canvas of its own, laid over the screen's canvas as the
@@ -223,13 +228,13 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
  let res = null, dirty = true, led = 1;
  let lighting = {angleDeg: 45, azimuthDeg: 315, sourceDeg: 15, exposure: 1};
  let viewing = {polarDeg: 0, azimuthDeg: 0, distanceMm: 300};
- let condition = 'box', scratches = null;
+ let condition = 'box', scratches = null, room = null;
 
  function setup() {
   const none = gl.createTexture();
   gl.bindTexture(gl.TEXTURE_2D, none);
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, 1, 1, 0, gl.RGBA, gl.FLOAT, new Float32Array(4));
-  res = {prog: gpu.program(FRAME_FS), none, scratchTex: scratches ? uploadScratches(gl, scratches) : null};
+  res = {prog: gpu.program(FRAME_FS), none, scratchTex: scratches ? uploadScratches(gl, scratches) : null, envTex: room ? createEnvTexture(gl, room) : null};
   dirty = true;
  }
 
@@ -266,6 +271,7 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    } else {
     for (const [u, name] of [[0, 'uScratchData'], [1, 'uScratchGrid'], [2, 'uScratchIndex']]) gpu.bind(p, u, name, res.none);
    }
+   bindEnv(gpu, p, 3, res.envTex ?? res.none, room, lighting.spinDeg ?? 0, envEye(cx, cy), glareShown(lighting));
   });
  }
 
@@ -281,6 +287,8 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    return {width: fit.width, height: fit.height, pxPerMm: fit.pxPerMm};
   },
   setLighting(next) { lighting = {...lighting, ...next}; dirty = true; },
+  /** The room reflected in the lens (optics/env.js loadRoom). */
+  setRoom(next) { if (next === room) return; room = next; if (res && !gpu.lost) res.envTex = room ? createEnvTexture(gl, room) : null; dirty = true; },
   setViewing(next) { viewing = {...viewing, ...next}; dirty = true; },
   /** The power light's brightness, 0 to 1 (createPowerLight). */
   setLight(level) { if (level !== led) { led = level; dirty = true; } },

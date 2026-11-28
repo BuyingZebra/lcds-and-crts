@@ -14,6 +14,7 @@ import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
 import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm} from '../../optics/room.js';
 import {checkProfile, contrastConditions, temperatureScale, powerFactor, stickingVolts, metastableChance} from '../../panels/dmg-01/model.js';
 import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratches.js';
+import {createEnvTexture, bindEnv, envEye} from '../../optics/env.js';
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, MAX_POINTS} from './shaders.js';
 import {createVectorPainter} from '../../vector/draw.js';
 
@@ -59,7 +60,8 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
  let scratches = null;              // the lens's scratch tables for the condition (optics/scratches.js)
  let grainOn = true;                // the reflector's grain (reflector.grain_*)
  let dmgFrame = 0;                 // DMG frames run so far: the fade's draws (model.js decayDraw)
- let lighting = {angleDeg: 45, azimuthDeg: 315, sourceDeg: 15, exposure: 1};
+ let lighting = {angleDeg: 45, azimuthDeg: 315, sourceDeg: 15, exposure: 1, spinDeg: 0};
+ let room = null;                  // the room reflected in the glass (optics/env.js loadRoom), once loaded
  let viewing = {polarDeg: 0, azimuthDeg: 0, distanceMm: 300};
  let celsius = 25;
  let power = true;                 // the LCD switched on
@@ -85,6 +87,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   uploadTables();
   res.scratchTex = null;
   if (scratches) res.scratchTex = uploadScratches(gl, scratches);
+  res.envTex = room ? createEnvTexture(gl, room) : null;
   if (surface.W && surface.H) allocate();
  }
 
@@ -324,6 +327,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    gl.uniform1f(p.u('uGlareNorm'), glareNorm(sigma, lighting.angleDeg) * glareShown(lighting));
    gl.uniform1f(p.u('uFront'), profile.oblique.front_index);
    gl.uniform1f(p.u('uLensN'), profile.lens?.n ?? 0);
+   bindEnv(gpu, p, 15, res.envTex, room, lighting.spinDeg ?? 0, envEye(W / pxPerMm / 2, H / pxPerMm / 2), glareShown(lighting));
   });  gpu.section(null);
  }
 
@@ -390,6 +394,9 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   setScene(items) { scene = items; },
   get input() { return 'vector'; },
 
+  /** The room reflected in the glass (optics/env.js loadRoom); lighting.spinDeg turns it about Z. */
+  get room() { return room; },
+  setRoom(next) { room = next; if (res && !gpu.lost) res.envTex = room ? createEnvTexture(gl, room) : null; },
   get lighting() { return {...lighting}; },
   setLighting(next) { lighting = {...lighting, ...next}; },
   get viewing() { return {...viewing}; },

@@ -14,6 +14,7 @@ import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
 import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm} from '../../optics/room.js';
 import {checkProfile, contrastConditions, temperatureScale, powerFactor, stickingVolts, metastableChance} from '../../panels/dmg-01/model.js';
 import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratches.js';
+import {createEnvTexture, bindEnv, envEye} from '../../optics/env.js';
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, CELL_SAMPLES} from './shaders.js';
 import {cellGeometry} from './model.js';
 
@@ -56,7 +57,8 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
  let levelsDirty = true;
  let condition = 'box', scratches = null;
  let grainOn = true;
- let lighting = {angleDeg: 45, azimuthDeg: 315, sourceDeg: 15, exposure: 1};
+ let lighting = {angleDeg: 45, azimuthDeg: 315, sourceDeg: 15, exposure: 1, spinDeg: 0};
+ let room = null;                  // the room reflected in the glass, once loaded
  let viewing = {polarDeg: 0, azimuthDeg: 0, distanceMm: 300};
  let celsius = 25;
  let power = true;
@@ -99,6 +101,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   };
   uploadTables();
   res.scratchTex = scratches ? uploadScratches(gl, scratches) : null;
+  res.envTex = room ? createEnvTexture(gl, room) : null;
   // One state per cell: the panel's size never changes with the screen's.
   res.states = [gpu.target(geometry.cols, geometry.rows, res.fmt), gpu.target(geometry.cols, geometry.rows, res.fmt)];
   levelsDirty = true;
@@ -285,6 +288,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
    gl.uniform1f(p.u('uGlareNorm'), glareNorm(sigma, lighting.angleDeg) * glareShown(lighting));
    gl.uniform1f(p.u('uFront'), profile.oblique.front_index);
    gl.uniform1f(p.u('uLensN'), profile.lens?.n ?? 0);
+   bindEnv(gpu, p, 15, res.envTex, room, lighting.spinDeg ?? 0, envEye(surface.widthMm / 2, surface.heightMm / 2), glareShown(lighting));
   });
   gpu.section(null);
  }
@@ -340,6 +344,8 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   },
   timings: gpu.takeTimings,
 
+  get room() { return room; },
+  setRoom(next) { room = next; if (res && !gpu.lost) res.envTex = room ? createEnvTexture(gl, room) : null; },
   get lighting() { return {...lighting}; },
   setLighting(next) { lighting = {...lighting, ...next}; },
   get viewing() { return {...viewing}; },

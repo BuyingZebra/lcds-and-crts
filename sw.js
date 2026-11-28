@@ -29,6 +29,7 @@ const ASSETS = Object.freeze([
  './app/info.js',
  './app/cells.js',
  './app/lens-mount.js',
+ './app/room.js',
  './app/view.js',
  './app/diagnostics.js',
  // ---- Engine
@@ -38,6 +39,9 @@ const ASSETS = Object.freeze([
  './optics/scratches.js',
  './optics/aperture.js',
  './optics/lens.js',
+ './optics/env.js',
+ './optics/rooms/poly-haven-studio.json',
+ './optics/rooms/poly-haven-studio.hdr',
  './vector/geometry.js',
  './vector/svg.js',
  './vector/draw.js',

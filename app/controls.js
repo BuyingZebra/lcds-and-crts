@@ -186,6 +186,10 @@ export function createControls(el, currentRenderer) {
    castShadow(settings.lighting);
   };
   el.lighting.replaceChildren(
+   // The room reflected in the glass, spun about the screen's up axis (as Blender's world rotation about Z).
+   slider({label: 'Room', min: 0, max: 359, step: 1, value: settings.lighting.spinDeg ?? 0,
+    format: v => 'turned ' + v + '°',
+    onInput: v => setLight({spinDeg: v})}),
    // Where the light is: one drag sets its direction and its height above the screen.
    lightPad({get: () => settings.lighting, set: setLight}),
    // How big the light looks from the screen, from the sun (hard shadows, sharp glare,

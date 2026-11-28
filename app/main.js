@@ -8,6 +8,7 @@
 
 import {FAMILIES, SCREENS, screenById, loadProfile} from './screens.js';
 import {createStage} from './stage.js';
+import {startRoom} from './room.js';
 import {createControls, applySettings, resetSettings, currentSettings} from './controls.js';
 import {createPerfMonitor, describeGPU, formatReport, copyText} from './diagnostics.js';
 import {createInfo} from './info.js';
@@ -58,6 +59,7 @@ try {
   profileLabel: $('profileLabel'), profiles: $('profiles')
  }, {onScreen: selectScreen, onFamily: selectFamily, onTab: setInfoOpen});
  present(first, profile);
+ startRoom();
 } catch (error) {
  showError(error);
  throw error;
