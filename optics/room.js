@@ -7,7 +7,8 @@
 
 
 /**
- * @typedef {{angleDeg:number, azimuthDeg:number, sourceDeg:number, exposure?:number}} Lighting
+ * @typedef {{angleDeg:number, azimuthDeg:number, sourceDeg:number, exposure?:number, glare?:boolean}} Lighting
+ * glare: false hides the room light mirrored in the glass (a viewing aid, not physical)
  * @typedef {{x:number, y:number}} Vec2Mm
  */
 
@@ -91,9 +92,47 @@ export function glareSigma(sourceDeg) {
  return fwhmToSigmaRad(Math.max(.5, sourceDeg));
 }
 
-/** Normalization of the mirrored light, relative to a white diffuser under the same light. */
+/** 1 when the mirrored room light is shown, 0 when the Glare switch hides it (a viewing
+ * aid, not physical: every mirror term, scratches included, is scaled by this). */
+export const glareShown = lighting => lighting.glare === false ? 0 : 1;
+
+const normCache = new Map();
+
+/** Normalization of the mirrored light, relative to a white diffuser under the same light.
+ *
+ * A light whose radiance falls off as exp(-a^2 / 2 sigma^2) around its centre, at angleDeg
+ * from the normal, mirrored by a surface of reflectance R: the mirror shows R times the
+ * light's peak radiance; a white diffuser shows the illuminance over pi. Their ratio is
+ * R pi / integral of exp(-a^2 / 2 sigma^2) cos(theta) over the sky above the surface.
+ * For a small light that integral is 2 pi sigma^2 cos(angle) (the old closed form); for a
+ * wide one (a window, an overcast sky) only the sky above the surface counts, and a sky
+ * of even brightness mirrors exactly R, as it should. Integrated numerically, cached. */
 export function glareNorm(sigma, angleDeg) {
- return 1 / (2 * sigma * sigma * Math.max(.05, Math.cos(rad(angleDeg))));
+ const key = sigma.toFixed(5) + ',' + angleDeg.toFixed(2);
+ let norm = normCache.get(key);
+ if (norm !== undefined) return norm;
+ const t0 = rad(Math.min(89.5, angleDeg)), c = [Math.sin(t0), 0, Math.cos(t0)];
+ const reach = Math.min(Math.PI, 6 * sigma);            // the light is negligible beyond 6 sigma
+ if (reach < .2) {
+  norm = 1 / (2 * sigma * sigma * Math.max(.05, Math.cos(t0)));
+ } else {
+  // Midpoint sums over the upper hemisphere: theta from the normal, phi round it.
+  const NT = 90, NP = 180;
+  let sum = 0;
+  for (let i = 0; i < NT; i++) {
+   const th = (i + .5) / NT * Math.PI / 2, st = Math.sin(th), ct = Math.cos(th);
+   for (let j = 0; j < NP; j++) {
+    const ph = (j + .5) / NP * 2 * Math.PI;
+    const d = Math.acos(Math.max(-1, Math.min(1, st * Math.cos(ph) * c[0] + ct * c[2])));
+    if (d < reach) sum += Math.exp(-d * d / (2 * sigma * sigma)) * ct * st;
+   }
+  }
+  sum *= (Math.PI / 2 / NT) * (2 * Math.PI / NP);
+  norm = Math.PI / Math.max(sum, 1e-9);
+ }
+ if (normCache.size > 512) normCache.clear();
+ normCache.set(key, norm);
+ return norm;
 }
 
 /** Glare seen along the unit vector toward the eye: the front surface mirrors a

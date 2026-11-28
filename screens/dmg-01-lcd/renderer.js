@@ -11,7 +11,7 @@
  * The physics is the DMG-01 panel's (panels/dmg-01/model.js), run per drive level. */
 
 import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
-import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, shadowKernel, entryOffsetMm} from '../../optics/room.js';
+import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm} from '../../optics/room.js';
 import {checkProfile, contrastConditions, temperatureScale, powerFactor, stickingVolts, metastableChance} from '../../panels/dmg-01/model.js';
 import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratches.js';
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, MAX_POINTS} from './shaders.js';
@@ -321,7 +321,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    gl.uniform3fv(p.u('uLight'), directionVector(lighting.angleDeg, lighting.azimuthDeg));
    const sigma = glareSigma(lighting.sourceDeg);
    gl.uniform1f(p.u('uGlareSigma'), sigma);
-   gl.uniform1f(p.u('uGlareNorm'), glareNorm(sigma, lighting.angleDeg));
+   gl.uniform1f(p.u('uGlareNorm'), glareNorm(sigma, lighting.angleDeg) * glareShown(lighting));
    gl.uniform1f(p.u('uFront'), profile.oblique.front_index);
    gl.uniform1f(p.u('uLensN'), profile.lens?.n ?? 0);
   });  gpu.section(null);

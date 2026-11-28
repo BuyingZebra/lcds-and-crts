@@ -4,7 +4,7 @@
  * the app's size, and every monitor distance is scaled by monitorPerPanel. */
 
 import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
-import {clamp, rad, bezelShiftMm, bezelPenumbraMm, directionVector, glareSigma, glareNorm} from '../../optics/room.js';
+import {clamp, rad, bezelShiftMm, bezelPenumbraMm, directionVector, glareSigma, glareNorm, glareShown} from '../../optics/room.js';
 import {checkProfile, adaptedExposure, halationRings, roomScale, spotSigmaMm, stripeResolve, MAX_COMPONENTS} from './model.js';
 import {UPDATE_FS, EMIT_FS, HALO_FS, DISPLAY_FS} from './shaders.js';
 
@@ -235,9 +235,9 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    const mirror = glareSigma(lighting.sourceDeg), lobe = Math.hypot(mirror, rad(F.etch.lobe_sigma_deg));
    gl.uniform1f(p.u('uSpecular'), F.etch.specular_fraction);
    gl.uniform1f(p.u('uSigMirror'), mirror);
-   gl.uniform1f(p.u('uNormMirror'), glareNorm(mirror, lighting.angleDeg));
+   gl.uniform1f(p.u('uNormMirror'), glareNorm(mirror, lighting.angleDeg) * glareShown(lighting));
    gl.uniform1f(p.u('uSigLobe'), lobe);
-   gl.uniform1f(p.u('uNormLobe'), glareNorm(lobe, lighting.angleDeg));
+   gl.uniform1f(p.u('uNormLobe'), glareNorm(lobe, lighting.angleDeg) * glareShown(lighting));
    gl.uniform1f(p.u('uExposure'), lighting.exposure * adaptedExposure(profile));
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
    layerColours(profile).forEach((rgb, i) => gl.uniform3fv(p.u('uRgb' + i), rgb));

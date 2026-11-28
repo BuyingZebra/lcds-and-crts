@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="lcds-and-crts-version" content="0.42.1">
+<meta name="lcds-and-crts-version" content="0.43.0">
 <meta name="theme-color" content="#e8e3da">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -98,6 +98,14 @@ body.crt #panel{border-radius:8px;box-shadow:0 0 0 2px #000a}
 .lens-backing{position:absolute;background:#2a2a2a}
 #error{position:absolute;inset:auto 12px 50% 12px;margin:0;padding:12px;border-radius:10px;background:#f6d9d2;color:#6b1d10;line-height:1.4}
 
+/* The light pad: the screen seen from above, the light as a dot (app/controls.js lightPad) */
+.light-row .light-pad{grid-column:1/-1}
+.light-pad{position:relative;width:min(100%,180px);aspect-ratio:1;margin:10px auto 4px;border-radius:50%;cursor:grab;touch-action:none;
+ background:radial-gradient(circle,#fbf9f5 0 33%,#f1ede6 33.5% 66%,#e7e1d7 66.5%);box-shadow:inset 0 0 0 1.5px #cfc8bc}
+.light-pad:active{cursor:grabbing}
+.light-pad:focus-visible{outline:2px solid var(--dark);outline-offset:3px}
+.light-pad-screen{position:absolute;left:50%;top:50%;width:16%;height:24%;transform:translate(-50%,-50%);border-radius:3px;background:#3a3a3a;box-shadow:inset 0 0 0 3px #3a3a3a,inset 0 0 0 9px #9bb35a}
+.light-pad-dot{position:absolute;width:24px;height:24px;transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle at 40% 35%,#fff8d8,#f2c94c 55%,#d49a1e);box-shadow:0 0 0 1.5px #a9a296,0 1px 4px #0004;pointer-events:none}
 /* ---------- Controls ---------- */
 .controls-head{display:flex;align-items:center;gap:12px}
 .switch{display:flex;align-items:center;gap:10px;border:0;background:none;padding:4px 0;font-size:12px;letter-spacing:.16em;text-transform:uppercase;text-align:left;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}

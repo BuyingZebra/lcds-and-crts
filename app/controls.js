@@ -97,6 +97,66 @@ function slider({label, min, max, step, value, format, onInput}) {
  return row;
 }
 
+
+// ---------------------------------------------------------------------------
+// The light: a pad for where it is, a slider for how hard or soft it is
+// ---------------------------------------------------------------------------
+
+const PAD_MAX_DEG = 75;                // the pad's rim: this far from straight on
+const SOURCE_MIN_DEG = .5, SOURCE_MAX_DEG = 90;   // the sun, to an overcast sky
+
+/** Hard-soft slider (0-100) to the light's width (degrees across), on a log scale. */
+const sourceOf = v => +(SOURCE_MIN_DEG * (SOURCE_MAX_DEG / SOURCE_MIN_DEG) ** (v / 100)).toPrecision(3);
+const softnessOf = deg => Math.round(100 * Math.log(Math.max(SOURCE_MIN_DEG, deg) / SOURCE_MIN_DEG) / Math.log(SOURCE_MAX_DEG / SOURCE_MIN_DEG));
+const describeSource = deg => (deg < 1 ? 'sun' : deg < 6 ? 'bare bulb' : deg < 22 ? 'shaded lamp' : deg < 50 ? 'window' : 'overcast')
+ + ' · ' + (deg < 10 ? deg.toFixed(1) : Math.round(deg)) + '°';
+
+/** A round pad seen from above the screen, with the light as a dot: drag it (or use the
+ * arrow keys). Its direction from the centre is where the light comes from; its distance
+ * is how far from straight on (the centre is straight overhead, the rim 75 degrees). */
+function lightPad({get, set}) {
+ const row = Object.assign(document.createElement('div'), {className: 'row light-row'});
+ const name = Object.assign(document.createElement('span'), {textContent: 'Light'});
+ const out = document.createElement('output');
+ const pad = Object.assign(document.createElement('div'), {className: 'light-pad', tabIndex: 0});
+ pad.setAttribute('role', 'slider');
+ pad.setAttribute('aria-label', 'Where the light is: drag, or use the arrow keys');
+ const screen = Object.assign(document.createElement('span'), {className: 'light-pad-screen'});
+ const dot = Object.assign(document.createElement('span'), {className: 'light-pad-dot'});
+ pad.append(screen, dot);
+ const show = () => {
+  const {angleDeg, azimuthDeg} = get(), r = angleDeg / PAD_MAX_DEG, a = azimuthDeg * Math.PI / 180;
+  dot.style.left = (50 + 50 * r * Math.sin(a)) + '%';
+  dot.style.top = (50 - 50 * r * Math.cos(a)) + '%';
+  const text = angleDeg < .5 ? 'straight on' : DIRECTIONS[Math.round(azimuthDeg / 45) % 8] + ' · ' + Math.round(angleDeg) + '°';
+  out.textContent = text;
+  pad.setAttribute('aria-valuetext', text);
+ };
+ /** Put the light at a point on the pad, x and y from -1 to 1 (y down). */
+ const place = (x, y) => {
+  const r = Math.min(1, Math.hypot(x, y));
+  const azimuthDeg = r < 1e-3 ? get().azimuthDeg : (Math.atan2(x, -y) * 180 / Math.PI + 360) % 360;
+  set({angleDeg: Math.round(r * PAD_MAX_DEG), azimuthDeg: Math.round(azimuthDeg)});
+  show();
+ };
+ const fromEvent = e => {
+  const b = pad.getBoundingClientRect();
+  place((e.clientX - b.left) / b.width * 2 - 1, (e.clientY - b.top) / b.height * 2 - 1);
+ };
+ pad.addEventListener('pointerdown', e => { pad.setPointerCapture(e.pointerId); fromEvent(e); e.preventDefault(); });
+ pad.addEventListener('pointermove', e => { if (pad.hasPointerCapture(e.pointerId)) fromEvent(e); });
+ pad.addEventListener('keydown', e => {
+  const step = {ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1]}[e.key];
+  if (!step) return;
+  e.preventDefault();
+  const {angleDeg, azimuthDeg} = get(), r = angleDeg / PAD_MAX_DEG, a = azimuthDeg * Math.PI / 180;
+  place(r * Math.sin(a) + step[0] * .05, -r * Math.cos(a) + step[1] * .05);
+ });
+ show();
+ row.append(name, out, pad);
+ return row;
+}
+
 /** An on/off switch: its state, its label for that state, and what a click does. */
 function toggle(get, text, flip) {
  const button = Object.assign(document.createElement('button'), {type: 'button', className: 'switch'});
@@ -120,18 +180,23 @@ export function createControls(el, currentRenderer) {
   const def = kindOf(screen).definition, knobs = knobsFor(screen, profile);
 
   // ---- Room light: the same for every screen
+  const setLight = next => {
+   Object.assign(settings.lighting, next);
+   currentRenderer().setLighting(next);
+   castShadow(settings.lighting);
+  };
   el.lighting.replaceChildren(
-   slider({label: 'Light angle', min: 0, max: 75, step: 1, value: settings.lighting.angleDeg,
-    format: v => v + '° from straight on',
-    onInput: v => { settings.lighting.angleDeg = v; currentRenderer().setLighting({angleDeg: v}); castShadow(settings.lighting); }}),
-   slider({label: 'Light from', min: 0, max: 359, step: 1, value: settings.lighting.azimuthDeg,
-    format: describeDirection,
-    onInput: v => { settings.lighting.azimuthDeg = v; currentRenderer().setLighting({azimuthDeg: v}); castShadow(settings.lighting); }}),
-   // How big the lamp looks from the screen: a bare bulb is small and sharp (crisp glare,
-   // bright glinting scratches), a shade or a ceiling panel large and soft.
-   slider({label: 'Lamp size', min: 2, max: 30, step: 1, value: settings.lighting.sourceDeg,
-    format: v => v + '° across · ' + (v <= 5 ? 'bare bulb' : v <= 12 ? 'small lamp' : v <= 20 ? 'lamp with shade' : 'large soft light'),
-    onInput: v => { settings.lighting.sourceDeg = v; currentRenderer().setLighting({sourceDeg: v}); }}));
+   // Where the light is: one drag sets its direction and its height above the screen.
+   lightPad({get: () => settings.lighting, set: setLight}),
+   // How big the light looks from the screen, from the sun (hard shadows, sharp glare,
+   // bright glinting scratches) to an overcast sky (soft, almost no shadow, a broad sheen).
+   slider({label: 'Softness', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
+    format: v => describeSource(sourceOf(v)),
+    onInput: v => setLight({sourceDeg: sourceOf(v)})}),
+   // A viewing aid: hide the light mirrored in the glass when it gets in the way.
+   toggle(() => settings.lighting.glare !== false,
+    on => on ? 'Glare' : 'Glare off · viewing aid, not physical',
+    () => setLight({glare: settings.lighting.glare === false})));
 
   // Inspection only: the reflector shadow off (light leaves where it entered).
   if (def.shadowSwitch) el.lighting.append(toggle(() => settings.shadow,

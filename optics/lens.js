@@ -20,7 +20,7 @@
 
 import {createGPU, createSurface} from '../gpu/webgl.js';
 import {FRESNEL, TO_SRGB} from '../gpu/glsl.js';
-import {directionVector, glareSigma, glareNorm} from './room.js';
+import {directionVector, glareSigma, glareNorm, glareShown} from './room.js';
 import {SCRATCH_GLSL, lensScratches, uploadScratches, MAX_PER_CELL} from './scratches.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -254,7 +254,7 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    gl.uniform3fv(p.u('uLight'), directionVector(lighting.angleDeg, lighting.azimuthDeg));
    const sigma = glareSigma(lighting.sourceDeg);
    gl.uniform1f(p.u('uGlareSigma'), sigma);
-   gl.uniform1f(p.u('uGlareNorm'), glareNorm(sigma, lighting.angleDeg));
+   gl.uniform1f(p.u('uGlareNorm'), glareNorm(sigma, lighting.angleDeg) * glareShown(lighting));
    gl.uniform1i(p.u('uScratchOn'), scratches && res.scratchTex ? 1 : 0);
    if (scratches && res.scratchTex) {
     gpu.bind(p, 0, 'uScratchData', res.scratchTex.data);
