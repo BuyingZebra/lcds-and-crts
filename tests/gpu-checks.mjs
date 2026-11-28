@@ -1,0 +1,613 @@
+/* GPU checks, run in a real browser by tests/test_browser.py.
+ *
+ * The node tests check each screen's physics in JavaScript (model.js). These
+ * check that the GPU computes the same thing (shaders.js), that every renderer
+ * meets the shared contract, that a resize keeps the panel's state, and that
+ * the original DMG-01 panel (the Info tab's cell screen) follows the same
+ * panel physics as the DMG-01 LCD screen. */
+
+import {KINDS, SCREENS} from '../app/screens.js';
+import {missingMembers} from '../screens/contract.js';
+import {parsePath} from '../vector/geometry.js';
+import * as cells from '../screens/dmg-01-cells/index.js';
+import {applyDefaults} from '../app/cells.js';
+
+const PANEL = {w: 48, h: 92};
+const CSS = [130, 250];
+const T0 = 1000;
+
+const dmg = KINDS.dmg, crt = KINDS.crt;
+
+
+// ===========================================================================
+// Helpers
+// ===========================================================================
+
+/** A screen's profile. */
+async function profileOf(id) {
+ return (await fetch('/profiles/' + id + '.json')).json();
+}
+
+function mount(kind, profile, [w, h] = CSS) {
+ const canvas = document.createElement('canvas');
+ document.body.append(canvas);
+ const renderer = KINDS[kind].createRenderer(canvas, {profile, widthMm: PANEL.w, heightMm: PANEL.h});
+ renderer.resize(w, h, 1);
+ // The reflector's grain is a fixed texture; the checks compare flat colours without it
+ // (dmgGrain checks the grain itself).
+ renderer.setGrain?.(false);
+ return {renderer, canvas, done: () => { renderer.dispose(); canvas.remove(); }};
+}
+
+/** Content: white, or white with one black rectangle (mm). */
+function paint(renderer, rect = null) {
+ const ctx = renderer.beginContent();
+ if (rect) { ctx.fillStyle = '#000'; ctx.fillRect(...rect); }
+}
+
+const result = (name, worst, tolerance, extra = '') =>
+ ({name, ok: worst <= tolerance, detail: 'worst ' + worst.toExponential(2) + ' (tolerance ' + tolerance + ')' + extra});
+
+
+/** Displayed sRGB (0..1) at a point (mm), read straight after a frame. */
+function shownColour(renderer, canvas, xMm, yMm) {
+ const gl = canvas.getContext('webgl2'), i = renderer.info(), px = new Uint8Array(4);
+ gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+ gl.readPixels(Math.floor(xMm * i.pxPerMm), i.height - 1 - Math.floor(yMm * i.pxPerMm), 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px);
+ return [px[0] / 255, px[1] / 255, px[2] / 255];
+}
+const luma = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
+const lin = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+
+const CENTER = [24, 45];
+const PATCH = [10, 20, 28, 50];
+
+
+// ===========================================================================
+// Contract
+// ===========================================================================
+
+export async function contract() {
+ const out = [];
+ for (const screen of SCREENS) {
+  const {renderer, done} = mount(screen.kind, await profileOf(screen.profile ?? screen.id));
+  const missing = missingMembers(renderer);
+  out.push({name: 'contract ' + screen.id, ok: missing.length === 0 && Object.isFrozen(renderer), detail: missing.join(', ') || 'complete'});
+  done();
+ }
+ return out;
+}
+
+
+// ===========================================================================
+// DMG-01 vector input: each dot gets the drive level of the shape at its centre
+// ===========================================================================
+
+export async function dmgVector() {
+ const P = await profileOf('dmg-01-stn');
+ const {renderer: r, done} = mount('dmg', P);
+ const fill = (d, value, rule = 'nonzero') => ({fill: {subpaths: parsePath(d), rule, value}, stroke: null});
+ const ring = 'M24 30a12 12 0 1 0 0.001 0ZM24 36a6 6 0 1 0 0.001 0Z';     // centre (24, 42), hole radius 6
+ const scene = [
+  {shape: fill(ring, 2, 'evenodd'), matrix: [1, 0, 0, 1, 0, 0]},
+  {shape: fill('M30 50h10v10h-10Z', 3), matrix: [1, 0, 0, 1, 0, 0]},                 // over the ring's lower right
+  {shape: fill('M0 0h4v4h-4Z', 1), matrix: [1, 0, 0, 1, 10, 70]},                    // placed by its matrix
+  {shape: {fill: null, stroke: {subpaths: parsePath('M5 85H43'), width: .5, cap: 'butt', join: 'miter', miterLimit: 4, value: 3}},
+   matrix: [1, 0, 0, 1, 0, 0]}
+ ];
+ r.setScene(scene);
+ let t = T0;
+ for (let k = 0; k < 5; k++) r.frame(t += 50);
+ const probes = [
+  ['outside', 4, 4, 0], ['ring', 24, 33, 2], ['hole (evenodd)', 24, 42, 0], ['square over ring', 33, 52, 3],
+  ['square outside ring', 39, 59, 3], ['placed by matrix', 12, 72, 1], ['stroke', 20, 85, 3], ['beside stroke', 20, 86, 0]
+ ];
+ const wrong = probes.filter(([, x, y, want]) => r.sample(x, y).shade !== want).map(([name, x, y, want]) => name + ' ' + r.sample(x, y).shade + '≠' + want);
+ done();
+ return [{name: 'DMG-01 vector input: drive levels exactly where the shapes are', ok: wrong.length === 0,
+  detail: wrong.join(', ') || probes.length + ' probes: fills, an evenodd hole, overlap order, a matrix, a stroke'}];
+}
+
+
+// ===========================================================================
+// DMG-01 vector input, memory per pixel: same physics, edges fine at any size
+// ===========================================================================
+
+const rectShape = (x, y, w, h, value) => ({fill: {subpaths: parsePath(`M${x} ${y}h${w}v${h}h${-w}Z`), rule: 'nonzero', value}, stroke: null});
+
+/** A flat pixel follows the DMG-01's stepFrame exactly (each level's state is a dot's). */
+export async function dmgvParity() {
+ const P = await profileOf('dmg-01-stn');
+ const {renderer: r, done} = mount('dmg', P);
+ r.setTemperature(25);
+ r.setContrast(1);
+ const options = {contrast: 1, celsius: 25}, dt = 23, patch = rectShape(...PATCH, 3);
+ r.setScene([]);
+ r.frame(T0);
+ let st = {q: dmg.targetQ(P, 0, 1), ionic: 0, shade: 0}, shown = st.q;
+ let phase = 0, t = T0, worst = 0;
+ for (let k = 0; k < 90; k++) {
+  const shade = k < 45 ? 3 : 0;
+  r.setScene(shade ? [{shape: patch, matrix: [1, 0, 0, 1, 0, 0]}] : []);
+  r.frame(t += dt);
+  phase += dt * P.panel.refresh_hz / 1000;
+  const steps = Math.min(8, Math.floor(phase));
+  phase = Math.min(phase - steps, 1);
+  if (steps > 0) {
+   let sum = 0;
+   for (let i = 0; i < steps; i++) { const next = dmg.stepFrame(P, st, shade, options); sum += next.exposure; st = next; }
+   shown = sum / steps;
+  }
+  const g = r.sample(...CENTER);
+  worst = Math.max(worst, Math.abs(g.q - st.q), Math.abs(g.ionic - st.ionic), Math.abs(g.shown - shown));
+ }
+ done();
+ return [result('DMG-01 LCD GPU = model, memory per pixel (q, ions, shown light)', worst, 2e-3)];
+}
+
+/** A moving edge: every point keeps its own history, as a dot of the panel does
+ * (stepFrame per point, driven by the level the GPU drew at that point). */
+export async function dmgvMovingEdge() {
+ const P = await profileOf('dmg-01-stn');
+ const {renderer: r, done} = mount('dmg', P);
+ r.setTemperature(25);
+ r.setContrast(1);
+ const {pxPerMm, pointsPerPixel: n} = r.info(), px = 1 / pxPerMm, options = {contrast: 1, celsius: 25}, dt = 23;
+ const x0 = (Math.floor(CENTER[0] * pxPerMm)) / pxPerMm, scene = x => [{shape: rectShape(x, CENTER[1] - 5, 10, 10, 3), matrix: [1, 0, 0, 1, 0, 0]}];
+ let t = T0, phase = 0, worst = 0, models = null, mixedFrames = 0;
+ r.setScene(scene(x0 + 1.2 * px));
+ r.frame(t);
+ for (let k = 0; k < 80; k++) {
+  // The edge sweeps left across the pixel, then holds.
+  r.setScene(scene(x0 + Math.max(-.2, 1.2 - k * .03) * px));
+  r.frame(t += dt);
+  phase += dt * P.panel.refresh_hz / 1000;
+  const steps = Math.min(8, Math.floor(phase));
+  phase = Math.min(phase - steps, 1);
+  const g = r.sample(x0 + .5 * px, CENTER[1]);
+  if (!models) { models = g.points.map(p => ({q: p.q, ionic: 0, shade: p.level})); continue; }
+  if (steps > 0) models = models.map((m, i) => { let st = m; for (let s = 0; s < steps; s++) st = dmg.stepFrame(P, st, g.points[i].level, options); return st; });
+  if (new Set(g.points.map(p => p.level)).size > 1) mixedFrames++;
+  g.points.forEach((p, i) => { worst = Math.max(worst, Math.abs(p.q - models[i].q)); });
+ }
+ done();
+ return [{...result('DMG-01 LCD moving edge: every point follows its own dot history (q)', worst, 2e-3),
+  detail: 'worst q error ' + worst.toExponential(2) + ' over 80 frames; ' + n + ' × ' + n + ' points; edge inside the pixel for ' + mixedFrames + ' frames'}];
+}
+
+/** The wheel turned down to x0.85 under a black square: the part-switched rest is
+ * temporary, and every point gives way on the same frame as the model's
+ * (stepFrame, then settleTemporary with the same draw). */
+export async function dmgvFade() {
+ const P = await profileOf('dmg-01-stn');
+ const {renderer: r, done} = mount('dmg', P);
+ r.setTemperature(25);
+ r.setContrast(1);
+ r.setScene([{shape: rectShape(CENTER[0] - 5, CENTER[1] - 5, 10, 10, 3), matrix: [1, 0, 0, 1, 0, 0]}]);
+ let t = T0, worst = 0, models = null, flipped = 0;
+ const dt = 23, options = {contrast: .85, celsius: 25};
+ for (let k = 0; k < 40; k++) r.frame(t += dt);
+ r.setContrast(.85);
+ const before = r.sample(...CENTER);
+ let frame = before.frame;
+ models = before.points.map(p => ({q: p.q, ionic: before.ionic, shade: p.level}));
+ for (let k = 0; k < 90; k++) {
+  r.frame(t += dt);
+  // The renderer's own DMG frame count says how many frames this update ran.
+  const g = r.sample(...CENTER), [x, y] = g.texel, f0 = frame, steps = (g.frame - frame) >>> 0;
+  frame = g.frame;
+  if (steps > 0) models = models.map((m, i) => {
+   let st = m;
+   for (let s = 0; s < steps; s++) st = dmg.stepFrame(P, st, g.points[i].level, options);
+   const q = dmg.settleTemporary(P, st.q, g.points[i].level, steps, dmg.decayDraw(x, y, i, f0), options);
+   if (q !== st.q) flipped++;
+   return {...st, q};
+  });
+  g.points.forEach((p, i) => { worst = Math.max(worst, Math.abs(p.q - models[i].q)); });
+ }
+ const after = r.sample(...CENTER);
+ done();
+ const n = after.points.length, settled = after.points.filter(p => Math.abs(p.q - dmg.targetQ(P, 3, .85)) < .01).length;
+ return [{...result('DMG-01 LCD wheel turned down: the temporary state fades point by point = model (q)', worst, 2e-3),
+  detail: 'worst q error ' + worst.toExponential(2) + '; ' + flipped + ' of ' + n + ' points gave way in the model; ' + settled + ' of ' + n + ' relaxed after 2 s'},
+  {name: 'DMG-01 LCD wheel turned down: no lasting ghost (every point relaxed within 2 s)', ok: settled === n, detail: settled + ' of ' + n}];
+}
+
+/** The reflector's grain on a flat white area = model.js reflectorGrain at each
+ * pixel (the ratio of the colour with and without it), for both DMG screens. */
+export async function dmgGrain() {
+ const P = await profileOf('dmg-01-stn'), out = [];
+ const linear = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+ for (const kind of ['dmg']) {
+  const {renderer: r, canvas, done} = mount(kind, P);
+  r.setTemperature(25);
+  r.setShadow(false);
+  let t = T0;
+  const show = () => { if (kind === 'dmg') r.setScene([]); else paint(r); r.frame(t += 23); };
+  for (let k = 0; k < 6; k++) show();
+  const {pxPerMm} = r.info(), y = CENTER[1], xs = Array.from({length: 40}, (_, i) => CENTER[0] - 4 + i * .2);
+  // Pixel centres, in panel mm, where the shader evaluates the grain.
+  const at = x => (Math.floor(x * pxPerMm) + .5) / pxPerMm, yc = (Math.floor(y * pxPerMm) + .5) / pxPerMm;
+  show();
+  const plain = xs.map(x => shownColour(r, canvas, x, y));
+  r.setGrain(true);
+  show();
+  const grained = xs.map(x => shownColour(r, canvas, x, y));
+  done();
+  let worst = 0, spread = 0;
+  xs.forEach((x, i) => {
+   const ratio = linear(grained[i][1]) / linear(plain[i][1]), model = dmg.reflectorGrain(P, at(x), yc, 1 / pxPerMm);
+   worst = Math.max(worst, Math.abs(ratio - model));
+   spread = Math.max(spread, Math.abs(model - 1));
+  });
+  out.push({...result('DMG-01 LCD' + ' reflector grain = model (ratio on flat white)', worst, .012),
+   detail: 'worst ' + worst.toExponential(2) + ' (8-bit output); grain up to ±' + (100 * spread).toFixed(1) + '% at ' + pxPerMm.toFixed(1) + ' px/mm'});
+ }
+ return out;
+}
+
+/** Lens scratches (condition 'used'): the light they add = optics/scratches.js
+ * at every pixel of a band, on both DMG screens (shadow and grain off, blank panel). */
+export async function dmgScratches() {
+ const P = await profileOf('dmg-01-stn'), out = [];
+ const S = await import('../optics/scratches.js'), R = await import('../optics/room.js');
+ const linear = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+ for (const kind of ['dmg']) {
+  const {renderer: r, canvas, done} = mount(kind, P, [400, 760]);
+  r.setTemperature(25);
+  r.setShadow(false);
+  const light = {angleDeg: 35, azimuthDeg: 300, sourceDeg: 15};
+  r.setLighting(light);
+  let t = T0;
+  const show = () => { if (kind === 'dmg') r.setScene([]); else paint(r); r.frame(t += 23); };
+  const grab = () => {
+   show();
+   const gl = canvas.getContext('webgl2'), i = r.info(), px = new Uint8Array(i.width * i.height * 4);
+   gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+   gl.readPixels(0, 0, i.width, i.height, gl.RGBA, gl.UNSIGNED_BYTE, px);
+   return px;
+  };
+  for (let k = 0; k < 6; k++) show();
+  const plain = grab();
+  r.setCondition('used');
+  const used = grab();
+  const i = r.info(), pxPerMm = i.pxPerMm, W = i.width, H = i.height, pack = S.lensScratches(P, 'used', [PANEL.w, PANEL.h]);
+  const view = r.viewing, lit = r.lighting, e = R.directionVector(view.polarDeg, view.azimuthDeg), D = view.distanceMm;
+  const eye = [W / pxPerMm / 2 + e[0] * D, H / pxPerMm / 2 + e[1] * D, e[2] * D], l = R.directionVector(lit.angleDeg, lit.azimuthDeg);
+  const sigma = R.glareSigma(lit.sourceDeg), norm = R.glareNorm(sigma, lit.angleDeg), lensH = P.lens.gap_mm + P.lens.thickness_mm;
+  let worst = 0, glints = 0, compared = 0, sum = 0;
+  const errs = [];
+  done();
+  for (let row = 0; row < H; row++) for (let col = 0; col < W; col++) {
+   const o = (row * W + col) * 4, a = linear(plain[o + 1] / 255), b = linear(used[o + 1] / 255);
+   if (a > .8 || b > .8) continue;                    // clipped near the lamp's reflection
+   const x = (col + .5) / pxPerMm, y = (H - row - .5) / pxPerMm;
+   let v = [eye[0] - x, eye[1] - y, eye[2]];
+   const vl = Math.hypot(...v); v = v.map(c => c / vl);
+   const want = lit.exposure * S.scratchesGlint(pack, x + lensH * v[0] / v[2], y + lensH * v[1] / v[2], 1 / pxPerMm, v, l, sigma, norm, P.lens.n);
+   // In 8-bit screen codes: the plain pixel plus the model's glint, against the scratched pixel.
+   const enc = x => 255 * (x <= .0031308 ? 12.92 * x : 1.055 * Math.pow(Math.min(x, 1), 1 / 2.4) - .055);
+   const err = Math.abs(enc(a + want) - used[o + 1]);
+   errs.push(err); sum += Math.abs((b - a) - want);
+   worst = Math.max(worst, err);
+   if (want > .005) glints++;
+   compared++;
+  }
+  // Groove edges are sharp: a pixel an edge cuts is as sensitive as it gets, so the bar is
+  // 99.9% of pixels within 1.5 codes and the mean within the 8-bit step, not one worst pixel.
+  errs.sort((x, y) => x - y);
+  const p999 = errs[Math.floor(errs.length * .999)], mean = sum / compared;
+  out.push({name: 'DMG-01 LCD' + ' lens scratches = model (light added per pixel)', ok: p999 <= 1.5 && mean < .002,
+   detail: '99.9% within ' + p999.toFixed(2) + ' codes (worst ' + worst.toFixed(2) + '), mean ' + mean.toExponential(2) + ' over ' + compared + ' pixels, ' + glints + ' glinting'},
+   {name: 'DMG-01 LCD' + ' lens scratches: some glint at this light', ok: glints > 0, detail: glints + ' pixels'});
+ }
+ return out;
+}
+
+/** LCD power: both DMG renderers follow the model off and back on (shown light). */
+export async function dmgPower() {
+ const P = await profileOf('dmg-01-stn'), out = [];
+ for (const kind of ['dmg']) {
+  const {renderer: r, done} = mount(kind, P);
+  r.setTemperature(25);
+  r.setContrast(1);
+  const options = {contrast: 1, celsius: 25}, dt = 23;
+  const content = kind === 'dmg' ? () => r.setScene([{shape: rectShape(...PATCH, 3), matrix: [1, 0, 0, 1, 0, 0]}]) : () => paint(r, PATCH);
+  let t = T0;
+  content();
+  r.frame(t);   // settles to the patch (black)
+  let st = {q: dmg.targetQ(P, 3, 1), ionic: 0, shade: 3}, phase = 0, worst = 0, shown = 0;
+  for (let k = 0; k < 160; k++) {
+   const power = k < 20 || k >= 90;
+   r.setPower(power);
+   content();
+   r.frame(t += dt);
+   phase += dt * P.panel.refresh_hz / 1000;
+   const steps = Math.min(8, Math.floor(phase));
+   phase = Math.min(phase - steps, 1);
+   if (steps > 0) { let sum = 0; for (let i = 0; i < steps; i++) { st = dmg.stepFrame(P, st, st.shade, {...options, power}); sum += st.exposure; } shown = sum / steps; }
+   if (k > 0) worst = Math.max(worst, Math.abs(r.sample(...CENTER).shown - shown));
+  }
+  done();
+  out.push({...result('DMG-01 LCD' + ' LCD off and on = model (shown light)', worst, 3e-3), detail: 'worst ' + worst.toExponential(2) + ' through 1.6 s off and 1.6 s back on'});
+ }
+ return out;
+}
+
+/** An edge across a screen pixel shows the two levels mixed by coverage, small or enlarged: no steps. */
+export async function dmgvEdges() {
+ const out = [];
+ const P = await profileOf('dmg-01-stn');
+ const palette = P.palette.srgb8.shades.map(c => c.map(v => v / 255));
+ const lin = v => v <= .04045 ? v / 12.92 : Math.pow((v + .055) / 1.055, 2.4);
+ const enc = v => v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055;
+ for (const css of [[130, 250], [700, 1342]]) {
+  const canvas = document.createElement('canvas');
+  document.body.append(canvas);
+  const r = KINDS.dmg.createRenderer(canvas, {profile: P, widthMm: PANEL.w, heightMm: PANEL.h});
+  r.resize(...css, 1);
+  r.setGrain(false);
+  r.setShadow(false);
+  r.setLighting({angleDeg: 40, azimuthDeg: 0, sourceDeg: .5});
+  const {pxPerMm, pointsPerPixel: n} = r.info();
+  const edgeMm = (Math.floor(CENTER[0] * pxPerMm) + .5) / pxPerMm;
+  let t = T0;
+  for (let k = 0; k < 20; k++) { r.setScene([{shape: rectShape(edgeMm, 20, 10, 50, 3), matrix: [1, 0, 0, 1, 0, 0]}]); r.frame(t += 50); }
+  const edge = shownColour(r, canvas, edgeMm, CENTER[1]);
+  const flat = shownColour(r, canvas, edgeMm + 2, CENTER[1]);
+  // The mix the pixel's points call for: white and black in proportion to their coverage.
+  const cover = r.sample(edgeMm, CENTER[1]).coverage;
+  const want = palette[0].map((v, k) => enc(cover[0] * lin(v) + cover[3] * lin(palette[3][k])));
+  const worst = Math.max(...edge.map((v, k) => Math.abs(v - want[k])));
+  const flatErr = Math.max(...flat.map((v, k) => Math.abs(v - palette[3][k])));
+  const mixed = cover[0] > 0 && cover[3] > 0 && cover[0] + cover[3] > .999;
+  out.push({name: 'DMG-01 LCD edge pixel mixes by coverage at ' + css.join('×') + ' px', ok: mixed && worst <= 2 / 255 && flatErr <= 1.5 / 255,
+   detail: 'coverage white ' + cover[0].toFixed(3) + ' / black ' + cover[3].toFixed(3) + '; edge ' + (worst * 255).toFixed(1) + '/255 from that mix, inside '
+    + (flatErr * 255).toFixed(1) + '/255 from black; ' + n + ' × ' + n + ' points per pixel at ' + pxPerMm.toFixed(1) + ' px/mm'});
+  r.dispose();
+  canvas.remove();
+ }
+ return out;
+}
+
+
+// ===========================================================================
+// CRT: steady emitted light on the GPU = steadyWindow in JavaScript
+// ===========================================================================
+
+/** Same erf approximation as the RASTER chunk's Phi. */
+function Phi(x) {
+ const t = 1 / (1 + .3275911 * Math.abs(x) / Math.SQRT2);
+ const y = 1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-.5 * x * x);
+ return .5 * (1 + Math.sign(x) * y);
+}
+
+export async function crtParity() {
+ const out = [];
+ for (const id of ['crt-5151-p39']) {
+  const P = await profileOf(id);
+  const {renderer: r, done} = mount('crt', P);
+  r.setContrast(1);
+  r.setBrightness(0);
+  const {width: W, height: H, pxPerMm} = r.info(), T = P.timing, dt = 100;
+
+  // Full drive everywhere (black art on the TTL monitor, white art on the colour one),
+  // long enough for the slowest decay to settle.
+  const full = P.drive.mode === 'rgb' ? null : [0, 0, PANEL.w, PANEL.h];
+  let t = T0, clock = 0;
+  paint(r, full);
+  r.frame(t);
+  const settleFrames = Math.ceil(8 * Math.max(...P.phosphor.impulse.taus_s) / (dt / 1000));
+  for (let k = 0; k < Math.min(settleFrames, 3000); k++) {
+   paint(r, full);
+   r.frame(t += dt);
+   clock = (clock + dt / 1000) % T.frame_s;
+  }
+
+  // Excitation at one pixel, from the spot of every line that reaches it.
+  // Full drive everywhere: every point's spot has the full-drive width (model.js spotSigmaMm).
+  const pitch = H / T.lines_visible, sigma = crt.spotSigmaMm(P, 1) / (P.raster.height_mm / PANEL.h) * pxPerMm;
+  let worst = 0;
+  for (const [xMm, yMm] of [[24, 45], [12, 30], [36, 70]]) {
+   const x = Math.floor(xMm * pxPerMm), y = H - 1 - Math.floor(yMm * pxPerMm);
+   const yTop = H - (y + .5);
+   let wx = 0;
+   for (let dx = -2; dx <= 2; dx++) wx += Phi((dx + .5) / sigma) - Phi((dx - .5) / sigma);
+   const n0 = Math.max(0, Math.floor((yTop - .5 - 4 * sigma) / pitch)), n1 = Math.min(T.lines_visible - 1, Math.floor((yTop + .5 + 4 * sigma) / pitch));
+   let E = 0;
+   for (let n = n0; n <= n1 && n <= n0 + 8; n++) {
+    const yn = (n + .5) * pitch, w = Phi((yTop + .5 - yn) / sigma) - Phi((yTop - .5 - yn) / sigma);
+    if (w >= 1e-6) E += w * wx;
+   }
+   E *= pitch;
+   const line = Math.min(T.lines_visible - 1, Math.max(0, Math.floor(yTop / pitch)));
+   const hitPhase = line * T.line_s + (x + .5) / W * T.active_s;
+   const tSince = ((clock - hitPhase) % T.frame_s + T.frame_s) % T.frame_s;
+   // Each layer against the model's light for that layer.
+   const got = r.sampleLayers(xMm, yMm);
+   P.phosphor.layers.forEach((_, layer) => {
+    const expected = crt.steadyWindow(P, E, tSince, layer);
+    worst = Math.max(worst, Math.abs(got[layer] - expected) / expected);
+   });
+  }
+  done();
+  out.push(result('CRT GPU = model per layer (steady light, relative), ' + id, worst, 3e-3));
+ }
+ return out;
+}
+
+
+// ===========================================================================
+// Resize keeps the panel's state
+// ===========================================================================
+
+export async function resizeCarry() {
+ const out = [];
+
+ // CRT: the phosphor keeps its charge (a cold restart would show no light).
+ {
+  const P = await profileOf('crt-5151-p39');
+  const {renderer: r, done} = mount('crt', P);
+  let t = T0;
+  for (let k = 0; k < 20; k++) { paint(r, [0, 0, PANEL.w, PANEL.h]); r.frame(t += 50); }
+  const before = r.sample(...CENTER);
+  r.resize(200, 385, 1);
+  paint(r, [0, 0, PANEL.w, PANEL.h]);
+  r.frame(t);                                                             // no time passes
+  const after = r.sample(...CENTER);
+  out.push({name: 'resize keeps CRT phosphor charge', ok: before > .1 && after > .8 * before,
+   detail: before.toFixed(4) + ' -> ' + after.toFixed(4)});
+  done();
+ }
+ return out;
+}
+
+
+// ===========================================================================
+// CRT spot blooming: a brighter line is wider, by the measured power law
+// ===========================================================================
+
+/** Width (px, one standard deviation) of the scanline through the panel's
+ * centre, from the emitted light across it (pixel box removed). */
+function lineSigmaPx(r, P) {
+ const {height: H, pxPerMm} = r.info(), pitch = H / P.timing.lines_visible;
+ const n = Math.floor(P.timing.lines_visible / 2), centre = (n + .5) * pitch;  // from the top, px
+ let sum = 0, mean = 0, second = 0;
+ for (let y = Math.ceil(n * pitch); y < (n + 1) * pitch; y++) {
+  const e = r.sample(24, (y + .5) / pxPerMm), d = y + .5 - centre;
+  sum += e; mean += e * d; second += e * d * d;
+ }
+ mean /= sum;
+ return Math.sqrt(second / sum - mean * mean - 1 / 12);
+}
+
+export async function spotBloom() {
+ const P = await profileOf('crt-5151-p39');
+ const {renderer: r, done} = mount('crt', P, [1300, 2500]);      // big enough to resolve one scanline
+ const width = contrast => {
+  r.setContrast(contrast);
+  r.setBrightness(0);
+  r.reset();
+  let t = T0;
+  for (let k = 0; k < 40; k++) { paint(r, [0, 0, PANEL.w, PANEL.h]); r.frame(t += 100); }
+  return lineSigmaPx(r, P);
+ };
+ const full = width(1), third = width(1 / 3);
+ const {pxPerMm} = r.info(), toPx = pxPerMm / (P.raster.height_mm / PANEL.h);
+ done();
+ const law = 3 ** P.spot.bloom.power;
+ const expectedFull = crt.spotSigmaMm(P, 1) * toPx;
+ return [
+  result('CRT bloom: full / third-drive line width = (3)^power', Math.abs(full / third / law - 1), .05,
+   ' (measured ' + (full / third).toFixed(3) + ', law ' + law.toFixed(3) + ')'),
+  result('CRT bloom: full-drive line width = model spot', Math.abs(full / expectedFull - 1), .05,
+   ' (' + full.toFixed(3) + ' px vs ' + expectedFull.toFixed(3) + ' px)')
+ ];
+}
+
+
+// ===========================================================================
+// The original DMG-01 panel (Info tab): the same panel physics in each cell,
+// cells and gaps where the measurements put them, the shared optics
+// ===========================================================================
+
+/** A cell screen on its own canvas, under the defaults, its grain off for flat colours. */
+async function mountCells(cssW = 470) {
+ const P = await profileOf('dmg-01-stn');
+ const canvas = document.createElement('canvas');
+ document.body.append(canvas);
+ const r = cells.createRenderer(canvas, {profile: P});
+ applyDefaults(r, P);
+ r.setGrain(false);
+ const g = r.geometry;
+ r.resize(cssW, cssW * g.heightMm / g.widthMm, 1);
+ return {P, r, g, canvas, done: () => { r.dispose(); canvas.remove(); }};
+}
+
+/** Every cell at one level, with an optional block of cells at another. */
+function levels(g, base = 0, block = null, value = 3) {
+ const out = new Uint8Array(g.cols * g.rows).fill(base);
+ if (block) for (let y = block[1]; y < block[1] + block[3]; y++) out.fill(value, y * g.cols + block[0], y * g.cols + block[0] + block[2]);
+ return out;
+}
+
+export async function cellParity() {
+ const {P, r, g, done} = await mountCells();
+ r.setTemperature(25);
+ r.setContrast(1);
+ const options = {contrast: 1, celsius: 25}, dt = 23, centre = [80.5 * g.pitchMm[0], 72.5 * g.pitchMm[1]];
+ r.setLevels(levels(g));
+ r.frame(T0);
+ let st = {q: dmg.targetQ(P, 0, 1), ionic: 0, shade: 0}, shown = st.q;
+ let phase = 0, t = T0, worst = 0;
+ for (let k = 0; k < 90; k++) {
+  const shade = k < 45 ? 3 : 0;
+  r.setLevels(levels(g, 0, shade ? [70, 60, 20, 20] : null));
+  r.frame(t += dt);
+  phase += dt * P.panel.refresh_hz / 1000;
+  const steps = Math.min(8, Math.floor(phase));
+  phase = Math.min(phase - steps, 1);
+  if (steps > 0) {
+   let sum = 0;
+   for (let i = 0; i < steps; i++) { const next = dmg.stepFrame(P, st, shade, options); sum += next.exposure; st = next; }
+   shown = sum / steps;
+  }
+  const c = r.sample(...centre);
+  worst = Math.max(worst, Math.abs(c.q - st.q), Math.abs(c.ionic - st.ionic), Math.abs(c.shown - shown));
+ }
+ done();
+ return [result('DMG-01 cells GPU = panel model per cell (q, ions, shown light)', worst, 2e-4)];
+}
+
+export async function cellOptics() {
+ const out = [];
+ const {P, r, g, canvas, done} = await mountCells(940);
+ const {pxPerMm} = r.info();
+ const hold = (lv, t) => { for (let k = 0; k < 20; k++) { r.setLevels(lv); r.frame(t += 50); } return t; };
+ const enc = v => v <= .0031308 ? 12.92 * v : 1.055 * Math.pow(v, 1 / 2.4) - .055;
+
+ // A flat area, light leaving where it entered (shadow off): cells and gaps
+ // together average to the measured colour, as on the DMG-01 LCD screen.
+ // The lamp at 45° puts the lens glare off the measured patch (at the default
+ // 19° the glare hotspot sits on it and adds light that is not the panel's).
+ r.setShadow(false);
+ r.setLighting({angleDeg: 45, azimuthDeg: 307, sourceDeg: 15});
+ let t = hold(levels(g), T0);
+ const shown = r.sample(80.5 * g.pitchMm[0], 72.5 * g.pitchMm[1]).shown;
+ const expect = cells.flatAverage(P, shown).map(enc);
+ const gl = canvas.getContext('webgl2'), i = r.info();
+ const x0 = Math.round(60 * g.pitchMm[0] * pxPerMm), x1 = Math.round(70 * g.pitchMm[0] * pxPerMm);
+ const y0 = Math.round(60 * g.pitchMm[1] * pxPerMm), y1 = Math.round(70 * g.pitchMm[1] * pxPerMm);
+ const px = new Uint8Array((x1 - x0) * (y1 - y0) * 4);
+ gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+ gl.readPixels(x0, i.height - y1, x1 - x0, y1 - y0, gl.RGBA, gl.UNSIGNED_BYTE, px);
+ const mean = [0, 1, 2].map(k => { let s = 0; for (let j = k; j < px.length; j += 4) s += lin(px[j] / 255); return enc(s / (px.length / 4)); });
+ const worstFlat = Math.max(...mean.map((v, k) => Math.abs(v - expect[k])));
+ out.push(result('DMG-01 cells: a flat area averages to the measured colour (cells + gaps)', worstFlat, 2 / 255,
+  ' (' + (g.pitchMm[0] * pxPerMm).toFixed(1) + ' px per cell)'));
+
+ // Up close the gaps show: inside a black block, a gap is the unpowered colour, far lighter than a cell.
+ t = hold(levels(g, 0, [56, 48, 48, 48]), t);
+ const cell = luma(shownColour(r, canvas, 80.5 * g.pitchMm[0], 72.5 * g.pitchMm[1]));
+ const gap = luma(shownColour(r, canvas, 81 * g.pitchMm[0], 72.5 * g.pitchMm[1]));
+ out.push({name: 'DMG-01 cells: the gaps between dark cells show the unpowered colour', ok: gap > cell + .1,
+  detail: 'cell ' + cell.toFixed(3) + ', gap ' + gap.toFixed(3)});
+
+ // With the shadow on, the block's shadow falls away from the light and follows it round.
+ r.setShadow(true);
+ const sides = azimuthDeg => {
+  r.setLighting({angleDeg: 45, azimuthDeg, sourceDeg: 15});
+  t = hold(levels(g, 0, [56, 48, 48, 48]), t);
+  return [luma(shownColour(r, canvas, 55.5 * g.pitchMm[0], 72.5 * g.pitchMm[1])), luma(shownColour(r, canvas, 104.5 * g.pitchMm[0], 72.5 * g.pitchMm[1]))];
+ };
+ const [leftUL, rightUL] = sides(315), [leftLR, rightLR] = sides(135);
+ out.push({name: 'DMG-01 cells: the reflector shadow falls away from the light', ok: rightUL < leftUL - 2 / 255 && leftLR < rightLR - 2 / 255,
+  detail: 'light upper left: left ' + leftUL.toFixed(3) + ', right ' + rightUL.toFixed(3) + '; lower right: left ' + leftLR.toFixed(3) + ', right ' + rightLR.toFixed(3)});
+ done();
+ return out;
+}
+
+
+export async function runAll() {
+ return [...await contract(), ...await dmgVector(), ...await dmgvParity(), ...await dmgvMovingEdge(), ...await dmgvFade(), ...await dmgGrain(), ...await dmgScratches(), ...await dmgPower(), ...await dmgvEdges(), ...await crtParity(), ...await spotBloom(), ...await resizeCarry(), ...await cellParity(), ...await cellOptics()];
+}
