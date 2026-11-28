@@ -32,9 +32,9 @@ export function createCellView(canvas, profile) {
  const holder = document.createElement('div');
  canvas.replaceWith(holder);
  holder.append(canvas);
- const renderer = createRenderer(canvas, {profile, ...lensRendererOptions(profile)});
+ const renderer = createRenderer(canvas, {profile, ...lensRendererOptions(profile, undefined, 'info')});
  applyDefaults(renderer, profile);
- const mount = createLensMount(holder, canvas, profile);
+ const mount = createLensMount(holder, canvas, profile, undefined, 'info');
  let start = null, running = false;
 
  function fit() {

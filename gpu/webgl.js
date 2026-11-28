@@ -26,9 +26,11 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 // ===========================================================================
 
 /** @param {HTMLCanvasElement} canvas @param {string} name used in error messages
- * @param {{alpha?:boolean}} [options] alpha: a transparent canvas (a lens frame over the page) */
+ * @param {{alpha?:boolean}} [options] alpha: a transparent canvas (a lens frame over the page), with
+ *   premultiplied alpha: the shader must output colour times alpha. Every browser composites that
+ *   the same way; straight alpha left a light line along the frame's soft edges in Safari. */
 export function createGPU(canvas, name, {alpha = false} = {}) {
- const gl = canvas.getContext('webgl2', {...CONTEXT_OPTIONS, alpha});
+ const gl = canvas.getContext('webgl2', {...CONTEXT_OPTIONS, alpha, premultipliedAlpha: alpha});
  if (!gl) throw new Error('This browser does not provide WebGL2, which the ' + name + ' renderer needs.');
 
  let vao = null, lost = false, onRestored = () => {};

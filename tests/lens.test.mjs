@@ -14,16 +14,21 @@ const near = (a, b, eps, msg = '') => assert.ok(Math.abs(a - b) <= eps, `${msg} 
 const P = JSON.parse(read('profiles/dmg-01-stn.json'));
 
 describe('The lens print, fitted around each panel', () => {
- const cells = lensGeometry(P), vector = lensGeometry(P, [PANEL.w, PANEL.h]);
+ const cells = lensGeometry(P, undefined, 'info'), vector = lensGeometry(P, [PANEL.w, PANEL.h], 'screen');
 
- test('the slimmer borders (a design choice) surround the window, with the real lens kept as the reference', () => {
-  for (const g of [cells, vector]) {
-   near(g.print.w, 6.5 + g.window.w + 4, 1e-9, 'width');
-   near(g.print.h, 4 + g.window.h + 4, 1e-9, 'height');
-  }
-  assert.deepEqual(P.lens.print.photo.size_mm, [75, 57]);
-  assert.match(P.lens.print.design, /design choice/);
+ test('the main frame is wider left and right than top and bottom; the Info frame is even', () => {
+  near(vector.print.w, 7 + vector.window.w + 7, 1e-9, 'main width');
+  near(vector.print.h, 4 + vector.window.h + 4, 1e-9, 'main height');
+  near(cells.print.w, 4 + cells.window.w + 4, 1e-9, 'info width');
+  near(cells.print.h, 4 + cells.window.h + 4, 1e-9, 'info height');
   assert.equal(P.lens.print.assumed, true);
+  assert.match(P.lens.print.design, /design/);
+  assert.deepEqual(P.lens.print.photo.size_mm, [75, 57], 'the real lens kept as reference');
+ });
+
+ test('all four corners are the same size', () => {
+  for (const g of [cells, vector]) assert.equal(g.cornerMm, 3);
+  assert.equal(P.lens.print.round_corner_mm, undefined);
  });
 
  test('the dots are centred in the window, with an undriven strip around them', () => {
@@ -36,17 +41,17 @@ describe('The lens print, fitted around each panel', () => {
   assert.ok(!onActiveArea(cells, 23.8, 43.6), 'the bottom strip is not');
  });
 
- test('the vector screen keeps its own panel, framed the same way', () => {
+ test('the vector screen keeps its own panel', () => {
   assert.deepEqual([PANEL.w, PANEL.h], [48, 92]);
   assert.deepEqual([vector.active.w, vector.active.h], [48, 92]);
   assert.match(read('content/test-card.svg'), /viewBox="0 0 480 920"/);
  });
 
- test('the power light sits in the left border, 14.5 mm below the window top on both', () => {
-  for (const g of [cells, vector]) {
-   assert.ok(g.led.x - g.led.d / 2 > 0 && g.led.x + g.led.d / 2 < g.window.x);
-   near(g.led.y - g.window.y, 14.5, 1e-9, 'below the window top');
-  }
+ test('the main frame has the power light, labelled POWER, in its left border; the Info frame has none', () => {
+  assert.ok(vector.led.x - vector.led.d / 2 > 0 && vector.led.x + vector.led.d / 2 < vector.window.x);
+  near(vector.led.y - vector.window.y, 14.5, 1e-9, 'below the window top');
+  assert.equal(vector.led.label, 'POWER');
+  assert.equal(cells.led, null);
  });
 
  test('a profile without a printed lens has no lens geometry', () => {

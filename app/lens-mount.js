@@ -14,8 +14,8 @@ import {lensGeometry, createLensFrame, createPowerLight} from '../optics/lens.js
 
 /** Renderer options for a screen under this profile's lens, around a panel of
  * activeMm (default the profile's own dots): its canvas is the window. */
-export function lensRendererOptions(profile, activeMm) {
- const g = lensGeometry(profile, activeMm);
+export function lensRendererOptions(profile, activeMm, style) {
+ const g = lensGeometry(profile, activeMm, style);
  return g && {
   widthMm: g.window.w, heightMm: g.window.h, active: g.active,
   lens: {offsetMm: [g.window.x, g.window.y], sizeMm: [g.print.w, g.print.h]}
@@ -33,16 +33,20 @@ export function onWindow(scene, profile, activeMm) {
  * @param {HTMLElement} holder  the element the lens goes in (position: relative is set)
  * @param {HTMLCanvasElement} screenCanvas  the screen's canvas, placed in the window
  * @param {number[]} [activeMm]  the panel it frames (default the profile's own dots)
+ * @param {'screen'|'info'} [style]  the frame style (profile.lens.print.frames)
  */
-export function createLensMount(holder, screenCanvas, profile, activeMm) {
- const g = lensGeometry(profile, activeMm);
+export function createLensMount(holder, screenCanvas, profile, activeMm, style = 'screen') {
+ const g = lensGeometry(profile, activeMm, style);
  const frameCanvas = document.createElement('canvas');
  frameCanvas.className = 'lens-frame';
  frameCanvas.setAttribute('aria-hidden', 'true');
  holder.classList.add('lens-mount');
  holder.append(frameCanvas);
  screenCanvas.classList.add('lens-screen');
- const frame = createLensFrame(frameCanvas, profile, activeMm);
+ const frame = createLensFrame(frameCanvas, profile, activeMm, style);
+ // The power light's printed label: page text over the frame, sized in lens mm.
+ const label = g.led?.label ? Object.assign(document.createElement('span'), {className: 'lens-label', textContent: g.led.label}) : null;
+ if (label) { label.setAttribute('aria-hidden', 'true'); holder.append(label); }
  const light = createPowerLight(profile);
  let last = null, seen = '';
 
@@ -55,6 +59,12 @@ export function createLensMount(holder, screenCanvas, profile, activeMm) {
   resizeScreen(g.window.w * k, g.window.h * k, dpr);
   screenCanvas.style.left = Math.round(g.window.x * k) + 'px';
   screenCanvas.style.top = Math.round(g.window.y * k) + 'px';
+  if (label) {
+   // Centred under the light, 1.6 mm tall (assumed print size).
+   label.style.left = (g.led.x * k).toFixed(1) + 'px';
+   label.style.top = ((g.led.y + g.led.d / 2 + 1.2) * k).toFixed(1) + 'px';
+   label.style.fontSize = (1.6 * k).toFixed(1) + 'px';
+  }
   return out;
  }
 
@@ -79,6 +89,7 @@ export function createLensMount(holder, screenCanvas, profile, activeMm) {
   dispose() {
    frame.dispose();
    frameCanvas.remove();
+   label?.remove();
    holder.classList.remove('lens-mount');
    holder.style.width = holder.style.height = '';
    screenCanvas.classList.remove('lens-screen');

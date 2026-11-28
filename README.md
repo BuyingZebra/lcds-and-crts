@@ -55,15 +55,19 @@ The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-di
 - Lens condition *Used*: seeded cleaning swirls, pocket and careless-use scratches, digs, micro-scratches and a scuff, sized from published measurements of scratched clear plastics; counts and lengths assumed (matched to a photo of a used Game Boy Pocket lens).
 - LCD power: relaxation to the unpowered colour with time constants from the source's clearing and darkening times.
 
-**Lens print and power light.** Both DMG-01 screens sit under the same style of lens (`optics/lens.js`, `app/lens-mount.js`), drawn on a canvas of its own over the screen's, as the print lies over the LCD. The print is fitted around whichever panel it frames: the vector screen's own 48 × 92 mm panel, and the real 47 × 43 mm dots on the cell screen.
+**Lens print and power light.** Both DMG-01 screens sit under a printed lens (`optics/lens.js`, `app/lens-mount.js`), drawn on a canvas of its own over the screen's, as the print lies over the LCD. The print is fitted around whichever panel it frames: the vector screen's own 48 × 92 mm panel, and the real 47 × 43 mm dots on the cell screen.
 
 | | Value | Status |
 |---|---|---|
-| Print | Black (as on the coloured models; grey DMGs print grey-slate), borders 6.5 mm left (room for the light), 4 mm elsewhere, a 9 mm bottom-right corner and 3 mm corners elsewhere, no text or stripes | A design choice: a slimmer version of the real lens, to leave room for the screen |
-| Real lens (reference) | 75 × 57 mm with a 47.6 × 43.8 mm window, 13.7 mm from the left, 7.2 mm from the top, a 13.8 mm corner | Measured from an owner's photo of a real DMG; a glass replacement lens is listed at 75 × 57 mm |
+| Print | Black (as on the coloured models; grey DMGs print grey-slate), four equal 3 mm corners, no stripes | A design choice, after the real lens |
+| Main screen | Borders 7 mm left and right, 4 mm top and bottom; the power light in the left border with a printed POWER label | Design choice (the real DMG prints BATTERY there) |
+| Info tab | Borders 4 mm all round; no light (the cell screen has no power switch) | Design choice |
+| Real lens (reference) | 75 × 57 mm with a 47.6 × 43.8 mm window, 13.7 mm from the left, 7.2 mm from the top, one 13.8 mm corner | Measured from an owner's photo of a real DMG; a glass replacement lens is listed at 75 × 57 mm |
 | Undriven strip | The window is 0.3 mm wider each side and 0.4 mm taller top and bottom than the dots: LCD with no electrodes, resting in the LCD-disabled colour | From the second-hand 47.6 × 43.8 mm window around Nintendo's 47 × 43 mm; the photo shows a wider strip on the left, not modelled |
 | Ink | Diffuse reflectance 0.04, under the lens front's Fresnel reflection | Assumed (typical black ink) |
 | Power light | 3 mm red LED, centred in the left border, 14.5 mm below the window's top (as on the real lens) | Position from the photo; size assumed |
+
+The frame's canvas is transparent in premultiplied alpha, which every browser composites the same way: with straight alpha, Safari left a light line along the frame's soft edges.
 
 The light's circuit, traced by Gekkio ([gb-schematics](https://github.com/Gekkio/gb-schematics), DMG-LCD-06): switched battery rail → 1 kΩ → 3.6 V zener → LED. The zener makes it a battery gauge: it glows only above about 5.3 V and dims as the batteries run down. Switched off, the rail's capacitors (100 µF on the CPU board, plus about 43 µF on the power converter, assumed on its input) are drained by the console's own load (about 70 mA, assumed from the quoted battery life) below that threshold in about 1.4 ms, so the light goes out within a frame while the screen fades as the crystal relaxes. The **Power** switch stands for the console's power switch: the LCD loses its drive and the light goes out.
 

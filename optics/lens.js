@@ -8,8 +8,8 @@
  *                                glare and scratches, the light in its hole
  *
  * The print is fitted around the panel it frames (the DMG-01's 47 x 43 mm dots
- * on the cell screen, the vector screen's own panel), with the borders in
- * profile.lens.print: the owner's slimmer version of the real lens.
+ * on the cell screen, the vector screen's own panel), in one of the frame
+ * styles in profile.lens.print.frames: the owner's design after the real lens.
  *
  * Coordinates: lens millimetres from the print's top left, x right, y down.
  * A screen under the lens is drawn at the window's size; its own millimetres
@@ -32,24 +32,29 @@ const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
 
 /** The lens print fitted around a panel: the active area (activeMm, the
  * driven dots; default the profile's own), an undriven strip around it inside
- * the window, and the print's borders around the window (mm). Returns null for
- * a profile without a printed lens. */
-export function lensGeometry(profile, activeMm = profile.panel?.active_mm) {
+ * the window, and the print's borders around the window (mm), in one of the
+ * profile's frame styles ('screen': the main screen, with the power light;
+ * 'info': the Info tab's cell screen, even borders). Returns null for a
+ * profile without a printed lens. */
+export function lensGeometry(profile, activeMm = profile.panel?.active_mm, style = 'screen') {
  const print = profile.lens?.print;
  if (!print) return null;
- const [aw, ah] = activeMm, [sx, sy] = print.strip_mm, [bl, bt, br, bb] = print.borders_mm;
+ const frame = print.frames[style];
+ if (!frame) throw new Error('No lens frame style ' + style);
+ const [aw, ah] = activeMm, [sx, sy] = print.strip_mm, [bl, bt, br, bb] = frame.borders_mm;
  const ww = aw + 2 * sx, wh = ah + 2 * sy;
- const led = profile.power_led;
+ const led = frame.power_light ? profile.power_led : null;
  const g = {
+  style,
   print: {w: bl + ww + br, h: bt + wh + bb},
   window: {x: bl, y: bt, w: ww, h: wh},
   /** The active area in window millimetres: centred, the rest an undriven strip. */
   active: {x: sx, y: sy, w: aw, h: ah},
-  cornerMm: print.corner_mm,
-  roundCornerMm: Math.min(print.round_corner_mm, br + ww / 2, bb + wh / 2),
+  /** All four corners the same, no larger than the narrowest border allows. */
+  cornerMm: Math.min(print.corner_mm, bl, bt, br, bb),
   ink: print.ink_reflectance,
-  /** The power light, centred in the left border, below the window's top. */
-  led: led ? {x: bl / 2, y: bt + led.below_window_top_mm, d: led.diameter_mm} : null
+  /** The power light, centred in the left border, below the window's top; its label under it. */
+  led: led ? {x: bl / 2, y: bt + led.below_window_top_mm, d: led.diameter_mm, label: led.label ?? null} : null
  };
  if (g.led && g.led.d >= bl) throw new Error('The power light does not fit in the left border.');
  return Object.freeze(g);
@@ -105,7 +110,7 @@ export function createPowerLight(profile, initiallyOn = true) {
 const FRAME_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform vec2 uSize,uPrintMm;uniform vec4 uWindow;uniform vec3 uLed;
-uniform float uPxPerMm,uCorner,uRound,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1;
+uniform float uPxPerMm,uCorner,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1;
 uniform vec3 uEye,uLight;
 out vec4 o;
 ${FRESNEL}
@@ -116,12 +121,10 @@ float fresnelN(float ci,float n){
 }
 ${SCRATCH_GLSL}
 ${TO_SRGB}
-// Signed distance to the print's outline: a rectangle with a large bottom-right corner.
+// Signed distance to the print's outline: a rectangle with four equal rounded corners.
 float outline(vec2 q){
- vec2 h=0.5*uPrintMm,c=q-h;
- float r=(c.x>0.0&&c.y>0.0)?uRound:uCorner;
- vec2 d=abs(c)-h+r;
- return min(max(d.x,d.y),0.0)+length(max(d,0.0))-r;
+ vec2 h=0.5*uPrintMm,d=abs(q-h)-h+uCorner;
+ return min(max(d.x,d.y),0.0)+length(max(d,0.0))-uCorner;
 }
 void main(){
  vec2 p=gl_FragCoord.xy,q=vec2(p.x,uSize.y-p.y)/uPxPerMm;
@@ -148,14 +151,15 @@ void main(){
  float a=acos(clamp(dot(m,uLight),-1.0,1.0));
  float g=fresnel(v.z)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm;
  g+=scratchesGlint(q,pix,v,uLight,uGlareSigma,uGlareNorm,uFront);
- o=vec4(toSRGB((r+vec3(g))*uExposure),inside);
+ // Premultiplied alpha (createGPU's alpha canvas): colour times coverage.
+ o=vec4(toSRGB((r+vec3(g))*uExposure)*inside,inside);
 }`;
 
 /** The lens print on a canvas of its own, laid over the screen's canvas as the
  * print lies over the LCD: clear in the window, so the screen shows through.
  * It redraws only when something it shows changed. */
-export function createLensFrame(canvas, profile, activeMm) {
- const g = lensGeometry(profile, activeMm);
+export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
+ const g = lensGeometry(profile, activeMm, style);
  if (!g) throw new Error('This profile has no printed lens.');
  const surface = createSurface(canvas, {widthMm: g.print.w, heightMm: g.print.h, maxPixels: 4e6, canvasContent: false});
  const gpu = createGPU(canvas, 'lens frame', {alpha: true}), {gl} = gpu;
@@ -184,7 +188,6 @@ export function createLensFrame(canvas, profile, activeMm) {
    gl.uniform1f(p.u('uLed1'), led);
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
    gl.uniform1f(p.u('uCorner'), g.cornerMm);
-   gl.uniform1f(p.u('uRound'), g.roundCornerMm);
    gl.uniform1f(p.u('uInk'), g.ink);
    gl.uniform1f(p.u('uExposure'), lighting.exposure);
    gl.uniform1f(p.u('uFront'), n);
