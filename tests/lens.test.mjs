@@ -92,3 +92,41 @@ describe('The power light: the DMG\'s circuit (Gekkio, DMG-LCD-06) with a fade f
   assert.deepEqual([P.power_led.circuit.resistor_ohm, P.power_led.circuit.zener_V], [1000, 3.6]);
  });
 });
+
+// ---- The room's light: lamp and diffuse bounces (optics/room.js)
+import * as Room from '../optics/room.js';
+test('diffuse bounces: the sky through the window is whole in the middle, half at an edge, a quarter at a corner', () => {
+ const h = 1.4, at = (x, y) => Room.windowView(x, y, 47, 43, h);
+ assert.ok(Math.abs(at(23.5, 21.5) - 1) < .01, 'middle ' + at(23.5, 21.5));
+ assert.ok(Math.abs(at(0, 21.5) - .5) < .01, 'edge ' + at(0, 21.5));
+ assert.ok(Math.abs(at(0, 0) - .25) < .01, 'corner ' + at(0, 0));
+ // Exact for a half-plane: (1 + x / sqrt(x^2 + h^2)) / 2 far from the other edges.
+ for (const x of [.2, .7, 1.5, 3]) assert.ok(Math.abs(at(x, 21.5) - (1 + x / Math.hypot(x, h)) / 2) < .005, 'x ' + x);
+ // Square corner: symmetric about the diagonal (no bevel from any shape).
+ const sq = (x, y) => Room.windowView(x, y, 40, 40, h);
+ assert.ok(Math.abs(sq(.5, 1.2) - sq(1.2, .5)) < 1e-12);
+});
+test('lamp and bounces: straight on they add to the measured light; the lamp dims as it tilts', () => {
+ const L = t => ({angleDeg: t, azimuthDeg: 315, sourceDeg: 15, diffuse: .35});
+ assert.ok(Math.abs(Room.lampShare(L(0)) + Room.diffuseShare(L(0)) - 1) < 1e-12);
+ assert.ok(Math.abs(Room.lampShare(L(60)) - .65 * .5) < 1e-9);
+});
+test('the frame\'s lamp shadow: its two blurs add (one lamp direction decides both)', async () => {
+ const P = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../profiles/dmg-01-stn.json', import.meta.url)));
+ const L = {angleDeg: 19, azimuthDeg: 315, sourceDeg: 15};
+ const e = Room.frameEdgeSigmaMm(P, L, 1), k = Room.shadowKernel(P, L).sigmaRadialMm, f = Room.bezelPenumbraMm(P, L, 1);
+ assert.ok(Math.abs(Math.hypot(e, k) - (f + k)) < 1e-9);
+ const sky = Room.diffuseGeometry(P, 1);
+ assert.ok(sky.spreadMm > .3 && sky.spreadMm < .8 && sky.heightMm > 1 && sky.heightMm < 2, JSON.stringify(sky));
+});
+test('the frame\'s lamp shadow is one object: its corner = every lamp ray through one window, not two shadows added', () => {
+ const erf = x => { const t = 1 / (1 + .3275911 * Math.abs(x)); return Math.sign(x) * (1 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - .284496736) * t + .254829592) * t * Math.exp(-x * x)); };
+ const s = .3, step = d => .5 * (1 + erf(d / (s * Math.SQRT2)));   // the shader's step1 (gpu/glsl.js)
+ const rays = (x, y) => { let lit = 0, all = 0; const N = 150;
+  for (let i = -N; i <= N; i++) for (let j = -N; j <= N; j++) {
+   const u = i / N * 4 * s, v = j / N * 4 * s, g = Math.exp(-(u * u + v * v) / (2 * s * s));
+   all += g; if (x + u > 0 && y + v > 0) lit += g;
+  }
+  return lit / all; };
+ for (const [x, y] of [[0, 0], [.1, .2], [-.1, .3], [.5, .5]]) assert.ok(Math.abs(rays(x, y) - step(x) * step(y)) < .006, x + ',' + y);
+});

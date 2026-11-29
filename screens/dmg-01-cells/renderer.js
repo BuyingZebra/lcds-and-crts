@@ -11,13 +11,13 @@
  * controller drives it: a picture already in 160 × 144 cells and four levels. */
 
 import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
-import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, slantLight, shadowKernel, entryOffsetMm} from '../../optics/room.js';
+import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm, lampShare, diffuseShare, diffuseGeometry, frameEdgeSigmaMm} from '../../optics/room.js';
 import {checkProfile, contrastConditions, temperatureScale, powerFactor, stickingVolts, metastableChance} from '../../panels/dmg-01/model.js';
 import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratches.js';
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, CELL_SAMPLES} from './shaders.js';
 import {cellGeometry} from './model.js';
 
-export const VERSION = '0.2.0';
+export const VERSION = '0.3.0';
 
 const MAX_STEPS_PER_FRAME = 8;     // DMG frames advanced in one display frame, at most
 const FIELD_PER_PIXEL = 2;         // light-field points per screen pixel, each way (the gaps are under a pixel wide)
@@ -125,7 +125,8 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   gpu.release(...res.fields);
   const k = Math.max(1, Math.min(FIELD_PER_PIXEL, Math.floor(gpu.maxTextureSize / Math.max(surface.W, surface.H))));
   field = [surface.W * k, surface.H * k];
-  res.fields = [gpu.target(field[0], field[1], res.fieldFmt), gpu.target(field[0], field[1], res.fieldFmt)];
+  // The lamp's light, a scratch target for blurring, and the diffuse bounces' light.
+  res.fields = [0, 1, 2].map(() => gpu.target(field[0], field[1], res.fieldFmt));
   for (const f of res.fields) {
    gl.bindTexture(gl.TEXTURE_2D, f.tex);
    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -221,16 +222,21 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   // ---- 2. First pass on the light field, shaded by the printed frame
   gpu.section('first pass');
   const fieldPerMm = field[0] / surface.widthMm;
-  gpu.draw(res.entry, res.fields[0].fb, field, p => {
+  const sky = diffuseGeometry(profile, frameHeightMm());
+  const entry = (target, diffuse) => gpu.draw(res.entry, target.fb, field, p => {
    bindCells(p, state);
    bindColor(p);
    const shift = bezelShiftMm(profile, lighting, frameHeightMm());
    gl.uniform2f(p.u('uPanelMm'), surface.widthMm, surface.heightMm);
    gl.uniform2f(p.u('uBezelShift'), shift.x, shift.y);
-   gl.uniform1f(p.u('uBezelSigma'), Math.max(1e-3, bezelPenumbraMm(profile, lighting, frameHeightMm())));
+   gl.uniform1f(p.u('uBezelSigma'), Math.max(1e-3, frameEdgeSigmaMm(profile, lighting, frameHeightMm())));
    gl.uniform1f(p.u('uFieldPerMm'), fieldPerMm);
    gl.uniform1f(p.u('uFieldH'), field[1]);
+   gl.uniform1i(p.u('uDiffuse'), diffuse ? 1 : 0);
+   gl.uniform1f(p.u('uViewH'), sky.heightMm);
   });
+  entry(res.fields[0], false);
+  entry(res.fields[2], true);
 
   // ---- 3. Spread of entry points (only with the shadow on)
   gpu.section('shadow blur');
@@ -245,6 +251,9 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
    });
    blur(res.fields[0], res.fields[1], radial, kernel.sigmaRadialMm);
    blur(res.fields[1], res.fields[0], across, kernel.sigmaTangentialMm);
+   // The diffuse bounces enter from every direction: an even spread all round.
+   blur(res.fields[2], res.fields[1], [1, 0], sky.spreadMm);
+   blur(res.fields[1], res.fields[2], [0, 1], sky.spreadMm);
   }
 
   // ---- 4. Second pass inside each screen pixel, plus grain, glare and scratches
@@ -255,6 +264,10 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
    bindCells(p, state);
    bindColor(p);
    gpu.bind(p, 1, 'uField', res.fields[0].tex);
+   gpu.bind(p, 9, 'uDiffuseField', res.fields[2].tex);
+   gl.uniform1f(p.u('uLamp'), lampShare(lighting));
+   gl.uniform1f(p.u('uDiff'), diffuseShare(lighting));
+   gl.uniform2f(p.u('uViewMm'), -toView.x, -toView.y);
    gl.uniform1i(p.u('uShadow'), shadow ? 1 : 0);
    gl.uniform2f(p.u('uSize'), W, H);
    gl.uniform2f(p.u('uPanelMm'), surface.widthMm, surface.heightMm);
@@ -276,7 +289,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
     for (const [u, name] of [[12, 'uScratchData'], [13, 'uScratchGrid'], [14, 'uScratchIndex']]) gpu.bind(p, u, name, res.drift);
    }
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
-   gl.uniform1f(p.u('uExposure'), lighting.exposure * slantLight(lighting));
+   gl.uniform1f(p.u('uExposure'), lighting.exposure);
    const e = directionVector(viewing.polarDeg, viewing.azimuthDeg), D = viewing.distanceMm;
    gl.uniform3f(p.u('uEye'), surface.widthMm / 2 + e[0] * D, surface.heightMm / 2 + e[1] * D, e[2] * D);
    gl.uniform3fv(p.u('uLight'), directionVector(lighting.angleDeg, lighting.azimuthDeg));

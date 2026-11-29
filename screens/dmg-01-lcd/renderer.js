@@ -11,13 +11,13 @@
  * The physics is the DMG-01 panel's (panels/dmg-01/model.js), run per drive level. */
 
 import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
-import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, slantLight, shadowKernel, entryOffsetMm} from '../../optics/room.js';
+import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm, lampShare, diffuseShare, diffuseGeometry, frameEdgeSigmaMm} from '../../optics/room.js';
 import {checkProfile, contrastConditions, temperatureScale, powerFactor, stickingVolts, metastableChance} from '../../panels/dmg-01/model.js';
 import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratches.js';
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, MAX_POINTS} from './shaders.js';
 import {createVectorPainter} from '../../vector/draw.js';
 
-export const VERSION = '0.12.0';
+export const VERSION = '0.13.0';
 
 const MAX_STEPS_PER_FRAME = 8;     // DMG frames advanced in one display frame, at most
 const POINT_PITCH_MM = .025;       // points no further apart than this on the panel (40 per mm)
@@ -162,7 +162,8 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   points = pointsFor(W, H);
   res.sets = [stateSet(W, H, points), stateSet(W, H, points)];
   const fieldFmt = {internal: gl.RGBA16F, type: gl.HALF_FLOAT, name: '16-bit float'};
-  res.fields = [gpu.target(W, H, fieldFmt), gpu.target(W, H, fieldFmt)];
+  // The lamp's light, a scratch target for blurring, and the diffuse bounces' light.
+  res.fields = [gpu.target(W, H, fieldFmt), gpu.target(W, H, fieldFmt), gpu.target(W, H, fieldFmt)];
   for (const f of res.fields) {
    gl.bindTexture(gl.TEXTURE_2D, f.tex);
    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
@@ -260,15 +261,20 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
 
   // ---- 2. First pass through the pixel, shaded by the bezel
   gpu.section('first pass');
-  gpu.draw(res.entry, res.fields[0].fb, size, p => {
+  const sky = diffuseGeometry(profile, frameHeightMm());
+  const entry = (target, diffuse) => gpu.draw(res.entry, target.fb, size, p => {
    gpu.bind(p, 0, 'uMean', state.tex[2]);
    const shift = bezelShiftMm(profile, lighting, frameHeightMm());
    gl.uniform2f(p.u('uPanelMm'), W / pxPerMm, H / pxPerMm);
    gl.uniform2f(p.u('uBezelShift'), shift.x, shift.y);
-   gl.uniform1f(p.u('uBezelSigma'), Math.max(1e-3, bezelPenumbraMm(profile, lighting, frameHeightMm())));
+   gl.uniform1f(p.u('uBezelSigma'), Math.max(1e-3, frameEdgeSigmaMm(profile, lighting, frameHeightMm())));
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
    gl.uniform1f(p.u('uHeightPx'), H);
+   gl.uniform1i(p.u('uDiffuse'), diffuse ? 1 : 0);
+   gl.uniform1f(p.u('uViewH'), sky.heightMm);
   });
+  entry(res.fields[0], false);
+  entry(res.fields[2], true);
 
   // ---- 3. Spread of entry points (only with the shadow on)
   gpu.section('shadow blur');
@@ -283,6 +289,9 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    });
    blur(res.fields[0], res.fields[1], radial, kernel.sigmaRadialMm);
    blur(res.fields[1], res.fields[0], across, kernel.sigmaTangentialMm);
+   // The diffuse bounces enter from every direction: an even spread all round.
+   blur(res.fields[2], res.fields[1], [1, 0], sky.spreadMm);
+   blur(res.fields[1], res.fields[2], [0, 1], sky.spreadMm);
   }
 
   // ---- 4. Second pass, weighted by coverage, plus glare
@@ -292,7 +301,11 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   gpu.draw(res.display, null, size, p => {
    gpu.bind(p, 0, 'uMean', state.tex[2]);
    gpu.bind(p, 1, 'uField', res.fields[0].tex);
+   gpu.bind(p, 9, 'uDiffuseField', res.fields[2].tex);
    gpu.bind(p, 6, 'uMeta', state.tex[3]);
+   gl.uniform1f(p.u('uLamp'), lampShare(lighting));
+   gl.uniform1f(p.u('uDiff'), diffuseShare(lighting));
+   gl.uniform2f(p.u('uView2'), -toView.x * pxPerMm, toView.y * pxPerMm);
    gl.uniform1i(p.u('uShadow'), shadow ? 1 : 0);
    // The reflector's fixed grain (model.js reflectorGrain); off for inspection or checks.
    gl.uniform1f(p.u('uGrainMm'), profile.reflector?.grain_mm ?? 1);
@@ -315,7 +328,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    gl.uniform2f(p.u('uSize'), W, H);
    gl.uniform2f(p.u('uMean2'), mean.x * pxPerMm, -mean.y * pxPerMm);
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
-   gl.uniform1f(p.u('uExposure'), lighting.exposure * slantLight(lighting));
+   gl.uniform1f(p.u('uExposure'), lighting.exposure);
    const e = directionVector(viewing.polarDeg, viewing.azimuthDeg), D = viewing.distanceMm;
    gl.uniform3f(p.u('uEye'), W / pxPerMm / 2 + e[0] * D, H / pxPerMm / 2 + e[1] * D, e[2] * D);
    gl.uniform3fv(p.u('uLight'), directionVector(lighting.angleDeg, lighting.azimuthDeg));
@@ -421,8 +434,8 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    return {version: VERSION, stateFormat: 'per point: 16-bit state, 2-bit level; per pixel: ion charge', retention: true,
     width: surface.W, height: surface.H, pxPerMm: surface.pxPerMm, fps: meter.fps, input: 'vector',
     dotsPerPixel: points, dotPitchUm: 1000 / (surface.pxPerMm * points), pointsPerPixel: points,
-    // Per pixel: two state sets ((16 or 32) + 8 + 16 bytes), two light fields (8), points (1 byte + 1 stencil each).
-    gpuMemoryMB: surface.W * surface.H * (2 * ((points * points > 8 ? 32 : 16) + 24) + 2 * 8 + points * points * 2) / 1048576,
+    // Per pixel: two state sets ((16 or 32) + 8 + 16 bytes), three light fields (8 each), points (1 byte + 1 stencil each).
+    gpuMemoryMB: surface.W * surface.H * (2 * ((points * points > 8 ? 32 : 16) + 24) + 3 * 8 + points * points * 2) / 1048576,
     vector: res?.painter.stats};
   },
   dispose: gpu.dispose

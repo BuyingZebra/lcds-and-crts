@@ -91,6 +91,76 @@ export function glareSigma(sourceDeg) {
  return fwhmToSigmaRad(Math.max(.5, sourceDeg));
 }
 
+// ---------------------------------------------------------------------------
+// The room's light: the lamp, and its diffuse bounces
+// ---------------------------------------------------------------------------
+//
+// A room has two lights. The lamp comes from one direction and casts the shadows.
+// Its diffuse bounces (off walls, ceiling, furniture) arrive from the whole sky
+// above the screen, evenly in every direction (a Lambertian sky, assumed), and
+// light the inside of every shadow. lighting.diffuse is the bounces' share of the
+// light on the screen with the lamp straight on: the lamp gives (1 - diffuse) cos(tilt),
+// the bounces give diffuse. Straight on, the two add to 1: the measured colours.
+
+/** The lamp's weight in the light on the screen: (1 - diffuse) x cos(tilt). */
+export const lampShare = lighting => (1 - (lighting.diffuse ?? 0)) * slantLight(lighting);
+
+/** The diffuse bounces' weight in the light on the screen. */
+export const diffuseShare = lighting => lighting.diffuse ?? 0;
+
+/** Expected value of f(theta) over a cosine-weighted sky (theta from the normal, in air). */
+function overSky(f, steps = 2000) {
+ let sum = 0, weight = 0;
+ for (let i = 0; i < steps; i++) {
+  const t = (i + .5) / steps * Math.PI / 2, w = Math.cos(t) * Math.sin(t);
+  sum += f(t) * w; weight += w;
+ }
+ return sum / weight;
+}
+
+const skyCache = new Map();
+
+/** The diffuse bounces, through the panel: entry points spread evenly round each exit
+ * point (no direction), each axis one standard deviation spreadMm (the rear glass and
+ * polarizer, refracted, a Gaussian of the same spread: approximation); and the height
+ * (mm, air) at which the frame's print would block the same sky if there were no glass
+ * between: the lens gap plus the front glass and polarizer weighted by how far sloping
+ * light travels sideways in each (mean over the sky). */
+export function diffuseGeometry(profile, gapMm) {
+ const g = profile.sources.geometry, key = JSON.stringify(g) + gapMm;
+ if (!skyCache.has(key)) {
+  const deg = t => t * 180 / Math.PI;
+  const meanSq = overSky(t => refractionOffsetMm(g, deg(t)) ** 2);
+  // Sideways travel per mm of height, glass against air, over the same sky
+  // (the mean of tan(theta) in air over a cosine-weighted sky is pi/2).
+  const air = overSky(t => Math.tan(Math.min(t, 1.5707)));
+  const glass = overSky(t => refractionOffsetMm(g, deg(t)));
+  skyCache.set(key, {spreadMm: Math.sqrt(meanSq / 2), heightMm: gapMm + glass / air});
+ }
+ return skyCache.get(key);
+}
+
+/** Share of a cosine-weighted sky a point sees through a w x h window, the print at
+ * heightMm above it: the form factor from a point to a parallel rectangle, summed over
+ * the four quadrants round the point (exact for an opening in a flat plate). */
+export function windowView(xMm, yMm, wMm, hMm, heightMm) {
+ const corner = (a, b) => {
+  if (a <= 0 || b <= 0) return 0;
+  const A = a / heightMm, B = b / heightMm, sa = Math.sqrt(1 + A * A), sb = Math.sqrt(1 + B * B);
+  return (A / sa * Math.atan(B / sa) + B / sb * Math.atan(A / sb)) / (2 * Math.PI);
+ };
+ return corner(xMm, yMm) + corner(wMm - xMm, yMm) + corner(xMm, hMm - yMm) + corner(wMm - xMm, hMm - yMm);
+}
+
+/** Soft edge (mm, one standard deviation) to give the frame's lamp shadow where light
+ * enters the crystal, so that after the spread of entry points (shadowKernel) its total
+ * is the sum of the two, not their root-sum-square: one lamp direction decides both
+ * where the frame's shadow falls and where the light enters, so the two blurs add. */
+export function frameEdgeSigmaMm(profile, lighting, lipMm) {
+ const front = bezelPenumbraMm(profile, lighting, lipMm), rear = shadowKernel(profile, lighting).sigmaRadialMm;
+ return Math.sqrt(Math.max(0, (front + rear) ** 2 - rear * rear));
+}
+
 /** The mirrored room light (glare, and the scratches that catch it) is not drawn since
  * v0.44.0: the light now drives the shadows and the brightness only. Every mirror term
  * is scaled by this; the glare model above is kept for the tests and for later. */

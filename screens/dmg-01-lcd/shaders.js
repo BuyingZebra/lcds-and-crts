@@ -19,7 +19,7 @@
  * per point), the ion charge (float bits), the mean measured colour and the mean
  * shown optical state (halves). */
 
-import {BEZEL_STEP, FRESNEL, TO_SRGB, BLUR_FS} from '../../gpu/glsl.js';
+import {BEZEL_STEP, WINDOW_VIEW, FRESNEL, TO_SRGB, BLUR_FS} from '../../gpu/glsl.js';
 import {COMMON, PALETTE, LENS, GRAIN} from '../../panels/dmg-01/glsl.js';
 import {SCRATCH_GLSL} from '../../optics/scratches.js';
 
@@ -126,21 +126,24 @@ void main(){
 
 
 // ---------------------------------------------------------------------------
-// ENTRY: first pass, the pixel's mean transmission, times the bezel's light.
-// Alpha keeps the bezel's light alone, for the shadow-off view.
+// ENTRY: first pass, the pixel's mean transmission, times the light the frame lets
+// through: the lamp's (shifted toward the lamp, soft-edged by its size) or, with
+// uDiffuse, the diffuse bounces' (the sky seen through the window). Alpha keeps the
+// frame's light alone, for the shadow-off view.
 // ---------------------------------------------------------------------------
 
 export const ENTRY_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform sampler2D uMean;
-uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uPxPerMm,uHeightPx;
+uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uPxPerMm,uHeightPx,uViewH;uniform bool uDiffuse;
 out vec4 o;
 ${BEZEL_STEP}
+${WINDOW_VIEW}
 void main(){
  ivec2 p=ivec2(gl_FragCoord.xy);
  vec3 t=texelFetch(uMean,p,0).rgb;
- vec2 q=vec2(gl_FragCoord.x,uHeightPx-gl_FragCoord.y)/uPxPerMm+uBezelShift;
- float lit=step1(q.x)*step1(uPanelMm.x-q.x)*step1(q.y)*step1(uPanelMm.y-q.y);
+ vec2 mm=vec2(gl_FragCoord.x,uHeightPx-gl_FragCoord.y)/uPxPerMm,q=mm+uBezelShift;
+ float lit=uDiffuse?windowView(mm,uPanelMm,uViewH):step1(q.x)*step1(uPanelMm.x-q.x)*step1(q.y)*step1(uPanelMm.y-q.y);
  o=vec4(t*lit,lit);
 }`;
 
@@ -151,9 +154,9 @@ void main(){
 
 export const DISPLAY_FS = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D uMean,uField;uniform highp usampler2D uMeta;
-uniform bool uShadow;uniform vec2 uSize,uMean2;
-uniform float uPxPerMm,uExposure,uGlareSigma,uGlareNorm,uFront,uLensN,uLensHeight;uniform vec3 uEye,uLight;
+uniform sampler2D uMean,uField,uDiffuseField;uniform highp usampler2D uMeta;
+uniform bool uShadow;uniform vec2 uSize,uMean2,uView2;
+uniform float uLamp,uDiff,uPxPerMm,uExposure,uGlareSigma,uGlareNorm,uFront,uLensN,uLensHeight;uniform vec3 uEye,uLight;
 out vec4 o;
 ${FRESNEL}
 ${LENS}
@@ -164,12 +167,13 @@ void main(){
  vec2 p=gl_FragCoord.xy;ivec2 ip=ivec2(p);
  vec3 r;
  if(uShadow){
-  // Light leaving this pixel entered around it plus the mean offset (the shadow).
-  r=texelFetch(uMean,ip,0).rgb*texture(uField,(p+uMean2)/uSize).rgb;
+  // Light leaving this pixel entered around it: the lamp's at the mean offset (the
+  // shadow), the diffuse bounces' evenly all round (no direction, a broad soft shadow).
+  r=texelFetch(uMean,ip,0).rgb*(uLamp*texture(uField,(p+uMean2)/uSize).rgb+uDiff*texture(uDiffuseField,(p+uView2)/uSize).rgb);
  } else {
   // Inspection: light leaves where it entered, so each point shows its measured colour.
   uvec4 m=texelFetch(uMeta,ip,0);
-  r=vec3(unpackHalf2x16(m.b),unpackHalf2x16(m.a).x)*texelFetch(uField,ip,0).a;
+  r=vec3(unpackHalf2x16(m.b),unpackHalf2x16(m.a).x)*(uLamp*texelFetch(uField,ip,0).a+uDiff*texelFetch(uDiffuseField,ip,0).a);
  }
  // The reflector's grain, where the light bounced: halfway between entry and exit.
  // (With the shadow off, light leaves where it entered: the bounce is under the pixel.)

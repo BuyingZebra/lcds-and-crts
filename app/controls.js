@@ -11,8 +11,6 @@
 import {kindOf} from './screens.js';
 import {DEFAULTS, defaultKnobs} from './defaults.js';
 
-const DIRECTIONS = ['top', 'top right', 'right', 'bottom right', 'bottom', 'bottom left', 'left', 'top left'];
-const describeDirection = v => DIRECTIONS[Math.round(v / 45) % 8] + ' (' + Math.round(v) + '°)';
 
 
 // ===========================================================================
@@ -80,8 +78,9 @@ export function applySettings(screen, profile, renderer) {
 // Building the panel
 // ===========================================================================
 
-/** One labelled slider row: name and value on top, the slider below. */
-function slider({label, min, max, step, value, format, onInput}) {
+/** One labelled slider row: name and value on top, the slider below, and optional words
+ * under its two ends (ends: ['hard', 'soft']). */
+function slider({label, min, max, step, value, format, onInput, ends}) {
  const row = document.createElement('label');
  row.className = 'row';
  const name = Object.assign(document.createElement('span'), {textContent: label});
@@ -94,12 +93,17 @@ function slider({label, min, max, step, value, format, onInput}) {
  input.addEventListener('input', () => { onInput(Number(input.value)); show(); });
  show();
  row.append(name, input, out);
+ if (ends) {
+  const under = Object.assign(document.createElement('div'), {className: 'ends'});
+  under.append(...ends.map(text => Object.assign(document.createElement('i'), {textContent: text})));
+  row.append(under);
+ }
  return row;
 }
 
 
 // ---------------------------------------------------------------------------
-// The light, as Photoshop's drop shadow: Angle, Distance, Size
+// The light: a lamp at the top left (fixed), and its diffuse bounces
 // ---------------------------------------------------------------------------
 
 const MAX_TILT_DEG = 75;                          // Distance at its end: the light 75 degrees off straight on
@@ -113,44 +117,6 @@ const distanceOf = deg => Math.round(100 * Math.tan(Math.min(MAX_TILT_DEG, deg) 
 /** Size (0-100) to the light's width (degrees across), on a log scale. */
 const sourceOf = v => +(SOURCE_MIN_DEG * (SOURCE_MAX_DEG / SOURCE_MIN_DEG) ** (v / 100)).toPrecision(3);
 const softnessOf = deg => Math.round(100 * Math.log(Math.max(SOURCE_MIN_DEG, deg) / SOURCE_MIN_DEG) / Math.log(SOURCE_MAX_DEG / SOURCE_MIN_DEG));
-const describeSource = deg => deg < 1 ? 'hard · sun' : deg < 6 ? 'hard · bare bulb' : deg < 22 ? 'shaded lamp' : deg < 50 ? 'soft · window' : 'soft · overcast';
-
-/** Photoshop's angle dial: a circle with a needle pointing to where the light comes from.
- * Drag round it, or use the arrow keys (5 degrees a step). 0 is the top, clockwise. */
-function angleDial({get, set}) {
- const row = Object.assign(document.createElement('div'), {className: 'row dial-row'});
- const name = Object.assign(document.createElement('span'), {textContent: 'Angle'});
- const out = document.createElement('output');
- const dial = Object.assign(document.createElement('div'), {className: 'dial', tabIndex: 0});
- dial.setAttribute('role', 'slider');
- dial.setAttribute('aria-label', 'Angle: where the light comes from');
- dial.setAttribute('aria-valuemin', '0');
- dial.setAttribute('aria-valuemax', '359');
- const needle = Object.assign(document.createElement('span'), {className: 'dial-needle'});
- dial.append(needle);
- const show = () => {
-  const a = Math.round(get()) % 360;
-  needle.style.transform = `rotate(${a}deg)`;
-  out.textContent = describeDirection(a);
-  dial.setAttribute('aria-valuenow', String(a));
-  dial.setAttribute('aria-valuetext', out.textContent);
- };
- const put = deg => { set(Math.round((deg % 360 + 360) % 360)); show(); };
- const fromEvent = e => {
-  const b = dial.getBoundingClientRect();
-  const x = e.clientX - b.left - b.width / 2, y = e.clientY - b.top - b.height / 2;
-  if (Math.hypot(x, y) > 2) put(Math.atan2(x, -y) * 180 / Math.PI);
- };
- dial.addEventListener('pointerdown', e => { dial.setPointerCapture(e.pointerId); fromEvent(e); e.preventDefault(); });
- dial.addEventListener('pointermove', e => { if (dial.hasPointerCapture(e.pointerId)) fromEvent(e); });
- dial.addEventListener('keydown', e => {
-  const step = {ArrowLeft: -5, ArrowDown: -5, ArrowRight: 5, ArrowUp: 5}[e.key];
-  if (step) { e.preventDefault(); put(get() + step); }
- });
- show();
- row.append(name, dial, out);
- return row;
-}
 
 /** An on/off switch: its state, its label for that state, and what a click does. */
 function toggle(get, text, flip) {
@@ -181,17 +147,18 @@ export function createControls(el, currentRenderer) {
    castShadow(settings.lighting);
   };
   el.lighting.replaceChildren(
-   // Angle: where the light comes from; the shadows fall the other way.
-   angleDial({get: () => settings.lighting.azimuthDeg, set: v => setLight({azimuthDeg: v})}),
-   // Distance: how far the shadows reach. The light tilts away from straight on; the
-   // panel's own gaps (the rear glass, the lens above the screen) turn that into length.
+   // Distance: how far the shadows reach. The lamp tilts away from straight on; the
+   // panel's own gaps (the rear glass, the lens above the screen) turn that into length,
+   // and a slanted lamp spreads over more screen, so the screen dims as it tilts.
    slider({label: 'Distance', min: 0, max: 100, step: 1, value: distanceOf(settings.lighting.angleDeg),
-    format: v => v ? String(v) : '0 · light straight on',
-    onInput: v => setLight({angleDeg: tiltOf(v)})}),
-   // Size: how big the light is, from the sun (hard shadows) to an overcast sky (soft).
-   slider({label: 'Size', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
-    format: v => describeSource(sourceOf(v)),
-    onInput: v => setLight({sourceDeg: sourceOf(v)})}));
+    format: String, onInput: v => setLight({angleDeg: tiltOf(v)})}),
+   // Shadow: the lamp's size, from a point (hard edges) to a broad source (soft edges).
+   slider({label: 'Shadow', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
+    format: String, ends: ['hard', 'soft'], onInput: v => setLight({sourceDeg: sourceOf(v)})}),
+   // Diffuse bounces: the lamp's light off the walls and ceiling, from everywhere at once.
+   // It lights the inside of every shadow; 0 is a lamp in a black room.
+   slider({label: 'Diffuse bounces', min: 0, max: 100, step: 1, value: Math.round(100 * (settings.lighting.diffuse ?? 0)),
+    format: v => v + '%', onInput: v => setLight({diffuse: v / 100})}));
 
   // ---- On the device
   el.device.replaceChildren(...def.device(profile).map(control => slider({

@@ -11,11 +11,12 @@ import {missingMembers} from '../screens/contract.js';
 import {parsePath} from '../vector/geometry.js';
 import * as cells from '../screens/dmg-01-cells/index.js';
 import {applyDefaults} from '../app/cells.js';
-import {slantLight} from '../optics/room.js';
+import {lampShare, diffuseShare} from '../optics/room.js';
 
-/** A light as the measured colours were lit: the slant dimming (optics/room.js slantLight)
- * undone, so checks against the measured colours compare like with like. */
-const measured = light => ({...light, exposure: 1 / slantLight(light)});
+/** A light as the measured colours were lit: the lamp alone (no diffuse bounces, whose
+ * frame shading has its own check, dmgDiffuse) with its slant dimming undone, so checks
+ * against the measured colours compare like with like. */
+const measured = light => { const l = {...light, diffuse: 0}; return {...l, exposure: 1 / (lampShare(l) + diffuseShare(l))}; };
 
 const PANEL = {w: 48, h: 92};
 const CSS = [130, 250];
@@ -524,7 +525,7 @@ async function mountCells(cssW = 470) {
  document.body.append(canvas);
  const r = cells.createRenderer(canvas, {profile: P});
  applyDefaults(r, P);
- r.setLighting(measured(r.lighting ?? {angleDeg: 19, azimuthDeg: 307, sourceDeg: 15}));
+ r.setLighting(measured(r.lighting ?? {angleDeg: 19, azimuthDeg: 315, sourceDeg: 15}));
  r.setGrain(false);
  const g = r.geometry;
  r.resize(cssW, cssW * g.heightMm / g.widthMm, 1);
@@ -636,6 +637,37 @@ export async function dmgUndriven() {
 }
 
 
+/** Diffuse bounces (optics/room.js): on a blank panel with the lamp off, the light at each
+ * point = the sky seen through the window (windowView), spread by the rear glass
+ * (diffuseGeometry), relative to the open middle. Measured along the left edge. */
+export async function dmgDiffuse() {
+ const P = await profileOf('dmg-01-stn'), R = await import('../optics/room.js');
+ const {renderer: r, canvas, done} = mount('dmg', P, [470, 900]);
+ r.setTemperature(25);
+ r.setScene([]);
+ let t = T0;
+ const settle = () => { for (let k = 0; k < 8; k++) r.frame(t += 23); };
+ const y = PANEL.h / 2, xs = [.25, .6, 1, 2, 4];
+ r.setLighting({angleDeg: 0, azimuthDeg: 315, sourceDeg: 15, diffuse: 1, exposure: 1});
+ settle();
+ const mid = lin(shownColour(r, canvas, PANEL.w / 2, y)[1]);
+ const shown = xs.map(x => lin(shownColour(r, canvas, x, y)[1]) / mid);
+ done();
+ const sky = R.diffuseGeometry(P, P.lens.gap_mm);
+ // The model: windowView across x, blurred by the spread (the texture clamps at its edge).
+ const want = x => {
+  let sum = 0, w = 0;
+  for (let k = -400; k <= 400; k++) {
+   const d = k / 100 * sky.spreadMm, g = Math.exp(-d * d / (2 * sky.spreadMm ** 2));
+   sum += g * R.windowView(Math.min(PANEL.w, Math.max(0, x + d)), y, PANEL.w, PANEL.h, sky.heightMm); w += g;
+  }
+  return sum / w / R.windowView(PANEL.w / 2, y, PANEL.w, PANEL.h, sky.heightMm);
+ };
+ const worst = Math.max(...xs.map((x, i) => Math.abs(shown[i] - want(x))));
+ return [{...result('DMG-01 LCD diffuse bounces: the frame shades the edge as the sky it hides', worst, .03),
+  detail: xs.map((x, i) => x + ' mm ' + shown[i].toFixed(3) + ' (model ' + want(x).toFixed(3) + ')').join(', ')}];
+}
+
 export async function runAll() {
- return [...await contract(), ...await dmgVector(), ...await dmgvParity(), ...await dmgvMovingEdge(), ...await dmgvFade(), ...await dmgGrain(), ...await dmgScratches(), ...await dmgPower(), ...await dmgvEdges(), ...await dmgUndriven(), ...await crtParity(), ...await spotBloom(), ...await resizeCarry(), ...await cellParity(), ...await cellOptics()];
+ return [...await contract(), ...await dmgVector(), ...await dmgvParity(), ...await dmgvMovingEdge(), ...await dmgvFade(), ...await dmgGrain(), ...await dmgScratches(), ...await dmgPower(), ...await dmgvEdges(), ...await dmgUndriven(), ...await dmgDiffuse(), ...await crtParity(), ...await spotBloom(), ...await resizeCarry(), ...await cellParity(), ...await cellOptics()];
 }

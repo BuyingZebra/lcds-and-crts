@@ -22,6 +22,17 @@ float erf1(float x){float t=1.0/(1.0+0.3275911*abs(x));
  float y=1.0-(((((1.061405429*t-1.453152027)*t)+1.421413741)*t-0.284496736)*t+0.254829592)*t*exp(-x*x);return sign(x)*y;}
 float step1(float d){return 0.5*(1.0+erf1(d/(uBezelSigma*1.41421356)));}`;
 
+// Diffuse bounces seen through the frame's window (room.js windowView): the share of a
+// cosine-weighted sky a point at q (mm) sees through a panel-sized opening at height h.
+export const WINDOW_VIEW = `
+float ffCorner(float a,float b,float h){
+ if(a<=0.0||b<=0.0)return 0.0;
+ float A=a/h,B=b/h,sa=sqrt(1.0+A*A),sb=sqrt(1.0+B*B);
+ return (A/sa*atan(B/sa)+B/sb*atan(A/sb))*0.159154943;}
+float windowView(vec2 q,vec2 panel,float h){
+ vec2 hi=panel-q;
+ return ffCorner(q.x,q.y,h)+ffCorner(hi.x,q.y,h)+ffCorner(q.x,hi.y,h)+ffCorner(hi.x,hi.y,h);}`;
+
 
 // ---------------------------------------------------------------------------
 // Unpolarized Fresnel reflectance of the front surface (room.js fresnelReflectance).

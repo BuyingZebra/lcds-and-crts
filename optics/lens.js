@@ -20,7 +20,7 @@
 
 import {createGPU, createSurface} from '../gpu/webgl.js';
 import {FRESNEL, TO_SRGB} from '../gpu/glsl.js';
-import {directionVector, glareSigma, glareNorm, glareShown, slantLight} from './room.js';
+import {directionVector, glareSigma, glareNorm, glareShown, lampShare, diffuseShare} from './room.js';
 import {SCRATCH_GLSL, lensScratches, uploadScratches, MAX_PER_CELL} from './scratches.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -247,7 +247,8 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
    gl.uniform1f(p.u('uCorner'), g.cornerMm);
    gl.uniform1f(p.u('uInk'), g.ink);
-   gl.uniform1f(p.u('uExposure'), lighting.exposure * slantLight(lighting));
+   // The print faces the whole room: the lamp (slanted) and its diffuse bounces.
+   gl.uniform1f(p.u('uExposure'), lighting.exposure * (lampShare(lighting) + diffuseShare(lighting)));
    gl.uniform1f(p.u('uFront'), n);
    const [cx, cy] = windowCentre(g), e = directionVector(viewing.polarDeg, viewing.azimuthDeg), D = viewing.distanceMm;
    gl.uniform3f(p.u('uEye'), cx + e[0] * D, cy + e[1] * D, e[2] * D);

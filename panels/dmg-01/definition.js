@@ -98,6 +98,10 @@ export const panel = Object.freeze({
     + 'The room light mirrors off the lens front, the lens back and the LCD (n = ' + P.oblique.front_index + '): ' + Math.round(100 * lensReflectance(P, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10
     + '% at this light angle, against ' + Math.round(100 * lensReflectance({...P, lens: null}, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10 + '% for the bare LCD'],
    ['Printed frame', 'shades the edges facing the light across the ' + renderer.bezelLipMm + ' mm gap; front glass ' + G.glass_mm + ' mm, the thickest common small-STN glass (0.4–1.1 mm; DMG value not published)'],
+   ['Room light (physics, two values assumed)', 'a lamp at the top left plus its diffuse bounces off the room, from every direction at once. '
+    + 'The lamp casts the shadows and dims with its tilt (cosine law); the bounces light the inside of every shadow, and the frame hides part of their sky near its edge '
+    + '(exact form factor through the window: half at the edge, a quarter in a corner). Assumed: the bounces\' share (default 35%, a room lit by one lamp is typically 30–50%), '
+    + 'and that the measured colours were lit straight on. Approximated: the bounces\' spread through the glass as a Gaussian, and the glass under the frame as an equivalent height of air'],
    ...(P.lens.print ? [['Lens print (a design choice, after the real lens)', 'black print fitted around the panel, four equal '
     + P.lens.print.corner_mm + ' mm corners: on the main screen ' + P.lens.print.frames.screen.borders_mm[0] + ' mm borders left and right and '
     + P.lens.print.frames.screen.borders_mm[1] + ' mm top and bottom, with the power light; here ' + P.lens.print.frames.info.borders_mm[0] + ' mm all round. '

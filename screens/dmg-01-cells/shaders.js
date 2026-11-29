@@ -20,7 +20,7 @@
  * colour taken out (model.js dotColor), so a flat area here averages to the
  * same colour as on the DMG-01 LCD screen. */
 
-import {BEZEL_STEP, FRESNEL, TO_SRGB, BLUR_FS} from '../../gpu/glsl.js';
+import {BEZEL_STEP, WINDOW_VIEW, FRESNEL, TO_SRGB, BLUR_FS} from '../../gpu/glsl.js';
 import {PALETTE, LENS, GRAIN} from '../../panels/dmg-01/glsl.js';
 import {SCRATCH_GLSL} from '../../optics/scratches.js';
 
@@ -68,16 +68,18 @@ vec3 transAt(vec2 mm,vec2 footMm){
 
 export const ENTRY_FS = `#version 300 es
 precision highp float;precision highp int;
-uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uFieldPerMm,uFieldH;
+uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uFieldPerMm,uFieldH,uViewH;uniform bool uDiffuse;
 out vec4 o;
 ${PALETTE}
 ${CELLS}
 ${BEZEL_STEP}
+${WINDOW_VIEW}
 void main(){
  vec2 mm=vec2(gl_FragCoord.x,uFieldH-gl_FragCoord.y)/uFieldPerMm;
- // Light reaching the crystal here crossed the frame's plane at q: the frame blocks it outside the window.
+ // The lamp's light reaching the crystal here crossed the frame's plane at q: the frame
+ // blocks it outside the window. The diffuse bounces: the sky seen through the window.
  vec2 q=mm+uBezelShift;
- float lit=step1(q.x)*step1(uPanelMm.x-q.x)*step1(q.y)*step1(uPanelMm.y-q.y);
+ float lit=uDiffuse?windowView(mm,uPanelMm,uViewH):step1(q.x)*step1(uPanelMm.x-q.x)*step1(q.y)*step1(uPanelMm.y-q.y);
  o=vec4(transAt(mm,vec2(1.0/uFieldPerMm))*lit,lit);
 }`;
 
@@ -88,9 +90,9 @@ void main(){
 
 export const DISPLAY_FS = `#version 300 es
 precision highp float;precision highp int;
-uniform sampler2D uField;
-uniform bool uShadow;uniform vec2 uSize,uPanelMm,uMeanMm;
-uniform float uPxPerMm,uExposure,uGlareSigma,uGlareNorm,uFront,uLensN,uLensHeight;uniform vec3 uEye,uLight;
+uniform sampler2D uField,uDiffuseField;
+uniform bool uShadow;uniform vec2 uSize,uPanelMm,uMeanMm,uViewMm;
+uniform float uLamp,uDiff,uPxPerMm,uExposure,uGlareSigma,uGlareNorm,uFront,uLensN,uLensHeight;uniform vec3 uEye,uLight;
 out vec4 o;
 ${PALETTE}
 ${CELLS}
@@ -100,6 +102,7 @@ ${GRAIN}
 ${SCRATCH_GLSL}
 ${TO_SRGB}
 vec4 field(vec2 mm){return texture(uField,vec2(mm.x/uPanelMm.x,1.0-mm.y/uPanelMm.y));}
+vec4 diffuseField(vec2 mm){return texture(uDiffuseField,vec2(mm.x/uPanelMm.x,1.0-mm.y/uPanelMm.y));}
 void main(){
  vec2 p=gl_FragCoord.xy;
  float pixelMm=1.0/uPxPerMm,sub=pixelMm/float(${CELL_SAMPLES});
@@ -108,9 +111,10 @@ void main(){
  for(int j=0;j<${CELL_SAMPLES};j++)for(int i=0;i<${CELL_SAMPLES};i++){
   vec2 mm=corner+(vec2(i,j)+0.5)*sub;
   vec3 exitT=transAt(mm,vec2(sub));
-  // Light leaving here entered at the mean offset (the reflector shadow);
-  // with the shadow off (inspection) it leaves where it entered.
-  r+=uShadow?exitT*field(mm+uMeanMm).rgb:exitT*exitT*field(mm).a;
+  // The lamp's light leaving here entered at the mean offset (the reflector shadow), the
+  // diffuse bounces' evenly all round; with the shadow off (inspection) it leaves where it entered.
+  r+=uShadow?exitT*(uLamp*field(mm+uMeanMm).rgb+uDiff*diffuseField(mm+uViewMm).rgb)
+   :exitT*exitT*(uLamp*field(mm).a+uDiff*diffuseField(mm).a);
  }
  r/=float(${CELL_SAMPLES * CELL_SAMPLES});
  vec2 centre=vec2(p.x,uSize.y-p.y)*pixelMm;
