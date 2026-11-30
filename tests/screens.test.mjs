@@ -444,7 +444,7 @@ describe('Vector input: any SVG as exact shapes in four drive levels',async()=>{
  test('the test cards use only the four drive greys, and the off-palette card breaks the rule on purpose',()=>{
   const greys=svg=>[...svg.matchAll(/(?:fill|stroke|stop-color)="(#[0-9a-f]{3,6})"/gi)].map(m=>m[1]);
   const ok=new Set(['#ffffff','#aaaaaa','#555555','#000000']);
-  for(const file of ['content/test-card.svg','content/rubber-hose.svg'])for(const g of greys(read(file)))assert.ok(ok.has(g.toLowerCase()),file+' '+g);
+  for(const file of ['content/test-card.svg','content/rubber-hose.svg','content/retro-robot.svg'])for(const g of greys(read(file)))assert.ok(ok.has(g.toLowerCase()),file+' '+g);
   assert.ok(greys(read('content/rubber-hose.svg')).length>20,'the character is read');
   assert.ok(greys(read('content/test-card-off-palette.svg')).includes('#777777'));
   assert.match(read('content/test-card-off-palette.svg'),/url\(#fade\)/);

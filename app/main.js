@@ -15,16 +15,16 @@ import {createView} from './view.js';
 import {readSVG} from '../vector/svg.js';
 
 /** The test cards every screen shows (tools/vector_test_cards.py). */
-// 'character': the owner's rubber hose character. 'off-palette' is not offered on the page:
+// 'character': the owner's character art (the retro robot; the rubber hose character, rubber-hose.svg, before it). 'off-palette' is not offered on the page:
 // the tests show it to check that the screen refuses art outside the four greys.
-const CARD_FILES = {card: 'test-card.svg', character: 'rubber-hose.svg', 'off-palette': 'test-card-off-palette.svg', star: 'test-star.svg'};
+const CARD_FILES = {card: 'test-card.svg', character: 'retro-robot.svg', 'off-palette': 'test-card-off-palette.svg', star: 'test-star.svg'};
 async function loadCards() {
  const entries = await Promise.all(Object.entries(CARD_FILES).map(async ([name, file]) =>
   [name, readSVG(await (await fetch(new URL('../content/' + file, import.meta.url))).text())]));
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.46.1';
+export const APP_VERSION = '0.47.0';
 
 const $ = id => document.getElementById(id);
 const store = {
