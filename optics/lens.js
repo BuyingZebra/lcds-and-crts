@@ -50,13 +50,22 @@ export function lensGeometry(profile, activeMm = profile.panel?.active_mm, style
   window: {x: bl, y: bt, w: ww, h: wh},
   /** The active area in window millimetres: centred, the rest an undriven strip. */
   active: {x: sx, y: sy, w: aw, h: ah},
-  /** All four corners the same, no larger than the narrowest border allows. */
+  /** The corners' radius, no larger than the narrowest border allows. */
   cornerMm: Math.min(print.corner_mm, bl, bt, br, bb),
+  /** Each corner's radius: top left, top right, bottom right, bottom left. A frame may have
+   * a larger bottom-right corner (as the real lens does); it must still cover the window. */
+  cornersMm: [0, 0, 1, 0].map(big => big && frame.bottom_right_corner_mm ? frame.bottom_right_corner_mm : Math.min(print.corner_mm, bl, bt, br, bb)),
   ink: print.ink_reflectance,
   /** The power light, centred in the left border, below the window's top; its label under it. */
   led: led ? {x: bl / 2, y: bt + led.below_window_top_mm, d: led.diameter_mm, label: led.label ?? null} : null
  };
  if (g.led && g.led.d >= bl) throw new Error('The power light does not fit in the left border.');
+ {
+  // The window's bottom-right corner must stay inside the rounded outline, with ink round it.
+  const r = g.cornersMm[2], cx = g.print.w - r, cy = g.print.h - r;
+  const wx = g.window.x + g.window.w, wy = g.window.y + g.window.h;
+  if (wx > cx && wy > cy && Math.hypot(wx - cx, wy - cy) > r - 1) throw new Error('The bottom-right corner cuts into the window.');
+ }
  return Object.freeze(g);
 }
 
@@ -139,7 +148,7 @@ export function createPowerLight(profile, initiallyOn = true) {
 const FRAME_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform vec2 uSize,uPrintMm;uniform vec4 uWindow;uniform vec3 uLed;
-uniform float uPxPerMm,uCorner,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1,uLedDepth;
+uniform vec4 uCorners;uniform float uPxPerMm,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1,uLedDepth;
 uniform vec3 uEye,uLight;
 out vec4 o;
 ${FRESNEL}
@@ -150,10 +159,13 @@ float fresnelN(float ci,float n){
 }
 ${SCRATCH_GLSL}
 ${TO_SRGB}
-// Signed distance to the print's outline: a rectangle with four equal rounded corners.
+// Signed distance to the print's outline: a rectangle with rounded corners, each its own
+// radius (uCorners: top left, top right, bottom right, bottom left; y down).
 float outline(vec2 q){
- vec2 h=0.5*uPrintMm,d=abs(q-h)-h+uCorner;
- return min(max(d.x,d.y),0.0)+length(max(d,0.0))-uCorner;
+ vec2 h=0.5*uPrintMm,c=q-h;
+ float r=c.x>0.0?(c.y>0.0?uCorners.z:uCorners.y):(c.y>0.0?uCorners.w:uCorners.x);
+ vec2 d=abs(c)-h+r;
+ return min(max(d.x,d.y),0.0)+length(max(d,0.0))-r;
 }
 void main(){
  vec2 p=gl_FragCoord.xy,q=vec2(p.x,uSize.y-p.y)/uPxPerMm;
@@ -245,7 +257,7 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    gl.uniform1f(p.u('uLed1'), led);
    gl.uniform1f(p.u('uLedDepth'), profile.power_led?.depth_mm ?? 1);
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
-   gl.uniform1f(p.u('uCorner'), g.cornerMm);
+   gl.uniform4fv(p.u('uCorners'), g.cornersMm);
    gl.uniform1f(p.u('uInk'), g.ink);
    // The print faces the whole room: the lamp (slanted) and its diffuse bounces.
    gl.uniform1f(p.u('uExposure'), lighting.exposure * (lampShare(lighting) + diffuseShare(lighting)));

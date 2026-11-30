@@ -26,8 +26,10 @@ describe('The lens print, fitted around each panel', () => {
   assert.deepEqual(P.lens.print.photo.size_mm, [75, 57], 'the real lens kept as reference');
  });
 
- test('all four corners are the same size', () => {
+ test('the corners: 3 mm, and on the main screen a 9 mm bottom-right corner', () => {
   for (const g of [cells, vector]) assert.equal(g.cornerMm, 3);
+  assert.deepEqual(cells.cornersMm, [3, 3, 3, 3], 'the Info frame: four equal corners');
+  assert.deepEqual(vector.cornersMm, [3, 3, 9, 3], 'the main screen: the bottom-right corner three times as large');
   assert.equal(P.lens.print.round_corner_mm, undefined);
  });
 

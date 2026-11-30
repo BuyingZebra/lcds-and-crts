@@ -102,9 +102,10 @@ export const panel = Object.freeze({
     + 'The lamp casts the shadows and dims with its tilt (cosine law); the bounces light the inside of every shadow, and the frame hides part of their sky near its edge '
     + '(exact form factor through the window: half at the edge, a quarter in a corner). Assumed: the bounces\' share (default 35%, a room lit by one lamp is typically 30–50%), '
     + 'and that the measured colours were lit straight on. Approximated: the bounces\' spread through the glass as a Gaussian, and the glass under the frame as an equivalent height of air'],
-   ...(P.lens.print ? [['Lens print (a design choice, after the real lens)', 'black print fitted around the panel, four equal '
+   ...(P.lens.print ? [['Lens print (a design choice, after the real lens)', 'black print fitted around the panel, '
     + P.lens.print.corner_mm + ' mm corners: on the main screen ' + P.lens.print.frames.screen.borders_mm[0] + ' mm borders left and right and '
-    + P.lens.print.frames.screen.borders_mm[1] + ' mm top and bottom, with the power light; here ' + P.lens.print.frames.info.borders_mm[0] + ' mm all round. '
+    + P.lens.print.frames.screen.borders_mm[1] + ' mm top and bottom, a ' + (P.lens.print.frames.screen.bottom_right_corner_mm ?? P.lens.print.corner_mm)
+    + ' mm bottom-right corner (the real lens has one large corner there), and the power light; here four equal corners and ' + P.lens.print.frames.info.borders_mm[0] + ' mm all round. '
     + 'The real lens is wider (' + P.lens.print.photo.size_mm.join(' × ') + ' mm with a ' + P.lens.print.photo.window_mm.join(' × ')
     + ' mm window, measured from a photo). The window is a little larger than the dots, so a thin strip of LCD '
     + 'with no electrodes (' + P.lens.print.strip_mm.join(' × ') + ' mm) shows around them in the LCD-disabled colour, darker where the frame shades it']] : []),

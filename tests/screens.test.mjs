@@ -484,3 +484,27 @@ describe('Animated content', () => {
   assert.equal(animate(plain, its, 5000), its);
  });
 });
+describe('The light bulb (content/animate.js)', () => {
+ const shape = (id, value) => ({id, fill: {subpaths: [], rule: 'nonzero', value}, stroke: null});
+ const card = {shapes: [shape('bulb-glass-1', 1), shape('bulb-bolt-1', 2), shape('bulb-bolt-2', 2)]};
+ const items = card.shapes.map(s => ({shape: s, matrix: [1, 0, 0, 1, 0, 0]}));
+ test('on: white glass, bolts as drawn; off: glass as drawn, bolts the light grey of the lines; all together', () => {
+  const states = new Set();
+  for (let t = 0; t < 60000; t += 50) {
+   const [g, b1, b2] = animate(card, items, t).map(o => o.value ?? o.shape.fill.value);
+   assert.ok((g === 0 && b1 === 2 && b2 === 2) || (g === 1 && b1 === 1 && b2 === 1), t + ': ' + [g, b1, b2]);
+   states.add(g);
+  }
+  assert.deepEqual([...states].sort(), [0, 1]);
+ });
+ test('each spell lasts 1.5-3.5 s', () => {
+  let last = null, since = 0; const spells = [];
+  for (let t = 0; t < 120000; t += 10) {
+   const on = animate(card, items, t)[0].value === 0;
+   if (last !== null && on !== last) { spells.push(t - since); since = t; }
+   last = on;
+  }
+  assert.ok(spells.length > 20);
+  for (const d of spells.slice(1)) assert.ok(d >= 1490 && d <= 3510, d);
+ });
+});
