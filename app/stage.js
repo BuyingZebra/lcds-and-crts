@@ -112,7 +112,9 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
    // width (no well around it), at most MAX_HEIGHT of the window tall. A framed screen
    // draws its frame outside the panel; any other screen draws just the panel at the same
    // size (its own bezel fits in the room the frame would take). The stage takes the height.
-   const full = stage.clientWidth, maxH = window.innerHeight * MAX_HEIGHT;
+   // The layout viewport's height, not window.innerHeight: a pinch zoom shrinks innerHeight
+   // (it is the visible part), which would shrink the screen as you zoom in to inspect it.
+   const full = stage.clientWidth, maxH = document.documentElement.clientHeight * MAX_HEIGHT;
    const k = Math.min(full / frame.print.w, maxH / frame.print.h);
    const height = Math.ceil(frame.print.h * k) + 'px';
    if (stage.style.height !== height) stage.style.height = height;
