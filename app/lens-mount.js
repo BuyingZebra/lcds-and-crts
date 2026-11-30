@@ -26,7 +26,7 @@ export function lensRendererOptions(profile, activeMm, style) {
 export function onWindow(scene, profile, activeMm) {
  const a = profile && lensGeometry(profile, activeMm)?.active;
  if (!a) return scene;
- return scene.map(({shape, matrix: m}) => ({shape, matrix: [m[0], m[1], m[2], m[3], m[4] + a.x, m[5] + a.y]}));
+ return scene.map(({matrix: m, ...item}) => ({...item, matrix: [m[0], m[1], m[2], m[3], m[4] + a.x, m[5] + a.y]}));
 }
 
 /**

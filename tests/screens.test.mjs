@@ -450,3 +450,37 @@ describe('Vector input: any SVG as exact shapes in four drive levels',async()=>{
   assert.match(read('content/test-card-off-palette.svg'),/url\(#fade\)/);
  });
 });
+
+// ---- Animated content (content/animate.js): colours only, never geometry
+import {animate} from '../content/animate.js';
+describe('Animated content', () => {
+ const shape = (id, value) => ({id, fill: {subpaths: [], rule: 'nonzero', value}, stroke: null});
+ const card = {shapes: [shape('screen-cell-1', 2), shape('screen-cell-2', 0), shape('sparkle-1', 2), shape('body', 1)]};
+ const items = card.shapes.map(s => ({shape: s, matrix: [1, 0, 0, 1, 0, 0]}));
+ test('only the named parts change, and only their drive level', () => {
+  for (let t = 0; t < 20000; t += 97) {
+   const out = animate(card, items, t);
+   out.forEach((o, i) => { assert.equal(o.shape, items[i].shape); assert.deepEqual(o.matrix, items[i].matrix); });
+   assert.equal(out[3], items[3], 'unnamed shapes are left alone');
+   for (const o of out.slice(0, 3)) assert.ok([0, 1, 2, 3].includes(o.value));
+   assert.ok(out[2].value === 2 || out[2].value === 0, 'a star is its own level, or off');
+  }
+ });
+ test('the monitor squares are random: all four levels appear; no part changes faster than the crystal settles', () => {
+  const seen = new Set(); let last = null, lastChange = -Infinity, shortest = Infinity;
+  for (let t = 0; t < 60000; t += 10) {
+   const v = animate(card, items, t)[0].value; seen.add(v);
+   if (last !== null && v !== last) { shortest = Math.min(shortest, t - lastChange); lastChange = t; }
+   last = v;
+  }
+  assert.deepEqual([...seen].sort(), [0, 1, 2, 3]);
+  assert.ok(shortest >= 390, 'shortest hold ' + shortest + ' ms');
+ });
+ test('the same moment always looks the same', () => {
+  assert.deepEqual(animate(card, items, 12345).map(o => o.value), animate(card, items, 12345).map(o => o.value));
+ });
+ test('cards without named parts are not animated', () => {
+  const plain = {shapes: [shape('body', 1)]}, its = [{shape: plain.shapes[0], matrix: [1, 0, 0, 1, 0, 0]}];
+  assert.equal(animate(plain, its, 5000), its);
+ });
+});

@@ -221,7 +221,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   // ---- 0. The shapes, at every point of every pixel
   gpu.section('shapes');
   const k = pxPerMm * points, toPoints = m => [m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] * k, m[5] * k];
-  res.painter.draw(res.contentFb, [W * points, H * points], scene.map(item => ({shape: item.shape, matrix: toPoints(item.matrix)})));
+  res.painter.draw(res.contentFb, [W * points, H * points], scene.map(item => ({...item, matrix: toPoints(item.matrix)})));
 
   // ---- 1. Levels, moving states, and whole DMG frames of physics per level
   gpu.section('crystal');

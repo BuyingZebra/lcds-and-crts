@@ -2,8 +2,9 @@
  * at the panel's dot size, with no smoothing.
  *
  *   createVectorPainter(gl) -> {draw(framebuffer, [w, h], items)}
- *   item = {shape, matrix}: a shape from svg.js (or built in code), and the
- *          matrix from its units to panel dots (x right, y down)
+ *   item = {shape, matrix, value?}: a shape from svg.js (or built in code), and the
+ *          matrix from its units to panel dots (x right, y down); value, if given,
+ *          is the fill's drive level for this draw (content/animate.js), in place of its own
  *
  * Each dot takes the drive level of the shape at its centre, last shape on top.
  * The GPU samples dot centres and the target has no multisampling, so no dot
@@ -132,7 +133,7 @@ export function createVectorPainter(gl) {
   gl.useProgram(program);
   gl.uniform2f(uSize, w, h);
 
-  for (const {shape, matrix: m} of items) {
+  for (const {shape, matrix: m, value} of items) {
    stats.shapes++;
    // Tolerance in the shape's own units, kept to a power of two so a steady size keeps its copy.
    const tolerance = Math.pow(2, Math.floor(Math.log2(TOLERANCE_DOTS / Math.max(maxScale(m), 1e-9))));
@@ -141,7 +142,8 @@ export function createVectorPainter(gl) {
    gl.uniform4f(uM, m[0], m[1], m[2], m[3]);
    gl.uniform2f(uT, m[4], m[5]);
    if (shape.fill) {
-    gl.uniform1f(uValue, shape.fill.value);
+    // An item may give its own drive level (content/animate.js); the geometry stays cached.
+    gl.uniform1f(uValue, value ?? shape.fill.value);
     if (!e.stencil) send(e.fill);
     else {
      // Stencil-then-cover: count windings, then paint the inside and clear the count.

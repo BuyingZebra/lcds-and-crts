@@ -97,7 +97,8 @@ export function readSVG(text) {
    const ctm = el.getCTM(), m = [ctm.a, ctm.b, ctm.c, ctm.d, ctm.e, ctm.f];
    const placed = transformSubpaths(subpaths, m);
    const opacity = groupOpacity(el, root);
-   const shape = {fill: null, stroke: null};
+   // The element's id names a part that can be animated (content/animate.js).
+   const shape = {id: el.id || null, fill: null, stroke: null};
 
    const fill = paint(style.fill, opacity * Number(style.fillOpacity));
    if (fill?.problem) problems.push(describe(el) + ' fill: ' + fill.problem);

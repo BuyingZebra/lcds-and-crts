@@ -14,6 +14,7 @@
 
 import {kindOf} from './screens.js';
 import {PANEL, cardScene, paintScene} from '../content/scenes.js';
+import {animate} from '../content/animate.js';
 import {lensRendererOptions, onWindow, createLensMount} from './lens-mount.js';
 import {lensGeometry} from '../optics/lens.js';
 
@@ -64,7 +65,7 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
  }
 
  /** The scene for this moment: the card and its star, or nothing if the card is refused. */
- const scene = now => refusal(shown) ? [] : onWindow(cardScene(cards[shown], shown === 'card' ? cards.star : null, now), profileNow, PANEL_MM);
+ const scene = now => refusal(shown) ? [] : onWindow(animate(cards[shown], cardScene(cards[shown], shown === 'card' ? cards.star : null, now), now), profileNow, PANEL_MM);
 
 
  // ---- Which screen is shown -------------------------------------------------

@@ -6,7 +6,7 @@
  *   paintScene(ctx, scene)         the same shapes painted on a 2D canvas, for
  *                                  screens that take a picture (the P39 CRT)
  *
- * A scene is [{shape, matrix}]: a shape as vector/svg.js reads it, and the
+ * A scene is [{shape, matrix, value?}]: a shape as vector/svg.js reads it, and the
  * matrix from its units to panel millimetres. Each shape's paint is one of the
  * four drive levels (0 white, 1 light, 2 dark, 3 black). */
 
@@ -56,11 +56,11 @@ const grey = value => { const g = DRIVE_GREYS[value]; return 'rgb(' + g + ',' + 
  * its drive level's grey (255, 170, 85, 0), in order, last on top. A picture
  * screen then reads the greys back as its own levels (the P39's TTL mapping). */
 export function paintScene(ctx, scene) {
- for (const {shape, matrix} of scene) {
+ for (const {shape, matrix, value} of scene) {
   ctx.save();
   ctx.transform(...matrix);
   if (shape.fill) {
-   ctx.fillStyle = grey(shape.fill.value);
+   ctx.fillStyle = grey(value ?? shape.fill.value);
    ctx.fill(path2D(shape.fill.subpaths), shape.fill.rule === 'evenodd' ? 'evenodd' : 'nonzero');
   }
   if (shape.stroke) {

@@ -3,7 +3,7 @@
  * every shipped file in ASSETS (a test checks that too). */
 'use strict';
 
-const VERSION = '0.47.1';
+const VERSION = '0.48.0';
 const CACHE_PREFIX = 'lcds-and-crts-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 
@@ -67,6 +67,7 @@ const ASSETS = Object.freeze([
  './third_party/retro-display-lab/NOTICE',
  // ---- Content
  './content/scenes.js',
+ './content/animate.js',
  './content/test-card.svg',
  './content/test-card-off-palette.svg',
  './content/test-star.svg',
