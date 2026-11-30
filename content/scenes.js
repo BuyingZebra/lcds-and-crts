@@ -21,8 +21,10 @@ const STAR_PERIOD_MS = 12000;
 /** A test card (read by vector/svg.js) filling the panel, with the star turning
  * once every 12 s at its centre: moving edges show the screen's response. */
 export function cardScene(card, star, timeMs) {
- const sx = PANEL.w / card.width, sy = PANEL.h / card.height, out = [];
- for (const shape of card.shapes) out.push({shape, matrix: [sx, 0, 0, sy, 0, 0]});
+ // Scaled evenly to fit the panel and centred (the test card is the panel's shape, so it fills it).
+ const k = Math.min(PANEL.w / card.width, PANEL.h / card.height), sx = k, sy = k, out = [];
+ const ox = (PANEL.w - card.width * k) / 2, oy = (PANEL.h - card.height * k) / 2;
+ for (const shape of card.shapes) out.push({shape, matrix: [k, 0, 0, k, ox, oy]});
  if (star) {
   const a = timeMs / STAR_PERIOD_MS * 2 * Math.PI, c = Math.cos(a), s = Math.sin(a);
   // The star fills a 236-unit circle centred at (240, 330) on the card; its own

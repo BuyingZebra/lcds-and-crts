@@ -63,15 +63,20 @@ def app_smoke(page, base):
     # The vector screen refuses an off-palette file, saying why, and takes the good one.
     page.evaluate("window.lcdsAndCrts.selectScreen('dmg-01-stn-vector')")
     page.wait_for_timeout(600)
-    page.click("[data-content=off-palette]")
+    page.evaluate("window.lcdsAndCrts.showContent('off-palette')")
     page.wait_for_timeout(300)
     refused = page.evaluate("!document.getElementById('error').hidden && document.getElementById('error').textContent")
     page.click("[data-content=card]")
     page.wait_for_timeout(300)
     accepted = page.evaluate("document.getElementById('error').hidden")
-    if not refused or "#777777" not in refused or not accepted:
-        errors.append("vector content switch: refused=%r accepted=%r" % (refused, accepted))
-    seen.append("vector card ok, off-palette refused")
+    page.click("[data-content=character]")
+    page.wait_for_timeout(300)
+    character = page.evaluate("document.getElementById('error').hidden && window.lcdsAndCrts.content")
+    page.click("[data-content=card]")
+    page.wait_for_timeout(300)
+    if not refused or "#777777" not in refused or not accepted or character != "character":
+        errors.append("vector content switch: refused=%r accepted=%r character=%r" % (refused, accepted, character))
+    seen.append("vector card ok, character ok, off-palette refused")
     # The diagnostic report: samples with pass timings after a few seconds on a DMG screen.
     page.wait_for_timeout(4500)
     text = page.evaluate("window.lcdsAndCrts.report()")

@@ -3,7 +3,7 @@
  * every shipped file in ASSETS (a test checks that too). */
 'use strict';
 
-const VERSION = '0.45.0';
+const VERSION = '0.46.0';
 const CACHE_PREFIX = 'lcds-and-crts-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 
@@ -69,7 +69,8 @@ const ASSETS = Object.freeze([
  './content/scenes.js',
  './content/test-card.svg',
  './content/test-card-off-palette.svg',
- './content/test-star.svg'
+ './content/test-star.svg',
+ './content/rubber-hose.svg'
 ]);
 
 const SCOPE = new URL(self.registration.scope);

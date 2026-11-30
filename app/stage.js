@@ -64,7 +64,7 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
  }
 
  /** The scene for this moment: the card and its star, or nothing if the card is refused. */
- const scene = now => refusal(shown) ? [] : onWindow(cardScene(cards[shown], cards.star, now), profileNow, PANEL_MM);
+ const scene = now => refusal(shown) ? [] : onWindow(cardScene(cards[shown], shown === 'card' ? cards.star : null, now), profileNow, PANEL_MM);
 
 
  // ---- Which screen is shown -------------------------------------------------
