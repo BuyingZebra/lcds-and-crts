@@ -20,7 +20,7 @@
 
 import {createGPU, createSurface} from '../gpu/webgl.js';
 import {FRESNEL, TO_SRGB} from '../gpu/glsl.js';
-import {directionVector, glareSigma, glareNorm, glareShown, lampShare, diffuseShare} from './room.js';
+import {directionVector, glareSigma, glareNorm, glareShown} from './room.js';
 import {SCRATCH_GLSL, lensScratches, uploadScratches, MAX_PER_CELL} from './scratches.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -148,7 +148,7 @@ export function createPowerLight(profile, initiallyOn = true) {
 const FRAME_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform vec2 uSize,uPrintMm;uniform vec4 uWindow;uniform vec3 uLed;
-uniform vec4 uCorners;uniform float uPxPerMm,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1,uLedDepth;
+uniform vec4 uCorners;uniform float uBevel;uniform float uPxPerMm,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1,uLedDepth;
 uniform vec3 uEye,uLight;
 out vec4 o;
 ${FRESNEL}
@@ -179,6 +179,23 @@ void main(){
  vec3 v=normalize(uEye-vec3(q,0.0));
  float t=1.0-fresnel(v.z);
  vec3 r=vec3(uInk*t*t);
+ // A small bevel round the window and the print's outer edge (presentation, not physics: the
+ // print is a flat sticker). Lit by a fixed studio light from the top left, like the page's
+ // cards, so it never changes with the room. uBevel is its width (mm).
+ if(uBevel>0.0){
+  float ew=max(wd.x,wd.y);                                    // outside the window's edge (mm)
+  vec2 gw=wd.x>wd.y?vec2(sign(q.x-wc.x),0.0):vec2(0.0,sign(q.y-wc.y));
+  float eo=-outline(q);                                        // inside the outer edge (mm)
+  vec2 e=vec2(pix,0.0);
+  vec2 go=-normalize(vec2(outline(q+e.xy)-outline(q-e.xy),outline(q+e.yx)-outline(q-e.yx))+1e-6);
+  vec3 L=normalize(vec3(-0.55,-0.75,1.0));                     // y down: from the top left
+  float shade=0.0;
+  // Window edge: the print slopes down into the window (its face tilts toward the window).
+  if(ew>0.0&&ew<uBevel){float k=1.0-ew/uBevel;vec3 n=normalize(vec3(-gw*0.9*k,1.0));shade+=dot(n,L)-L.z;}
+  // Outer edge: the print rounds off outward.
+  if(eo>0.0&&eo<uBevel){float k=1.0-eo/uBevel;vec3 n=normalize(vec3(-go*0.9*k,1.0));shade+=dot(n,L)-L.z;}
+  r+=vec3(max(shade,0.0)*0.10+min(shade,0.0)*0.02);
+ }
  // The power light: a round hole in the print, and below it, uLedDepth down, a
  // domed red LED. What shows through the hole is the dome where the eye's ray
  // reaches its depth; the hole's rim shades the dome from the lamp.
@@ -188,27 +205,31 @@ void main(){
   if(hole>0.0){
    vec2 at=q-uLed.xy-uLedDepth*v.xy/max(v.z,0.2);        // where the eye's ray, going on down, meets the dome's depth
    float rd=length(at),Rd=0.92*R;
-   vec3 col;
-   if(rd<Rd){
+   // The dome and the dark hole around it, blended across the dome's edge over a pixel
+   // (a hard test here aliased: every other edge on the page is smoothed).
+   float dome=clamp((Rd-rd)/pix+0.5,0.0,1.0);
+   vec3 col=vec3(0.012,0.010,0.010)+uLed1*vec3(1.0,0.06,0.02)*0.08;
+   if(dome>0.0){
+    vec3 cd;
     // A low dome (cap height 0.55 of its radius): its surface normal.
     float h=0.55;
-    vec3 n=normalize(vec3(h*at/Rd,sqrt(max(Rd*Rd-rd*rd,1e-6))));
+    vec2 ad=rd<Rd?at:at*(Rd*0.999/rd);
+    float rr=min(rd,Rd*0.999);
+    vec3 n=normalize(vec3(h*ad/Rd,sqrt(max(Rd*Rd-rr*rr,1e-6))));
     // Lit by the lamp where the rim lets it through (the lamp seen from the dome passes inside the hole).
     vec2 toward=at+uLedDepth*uLight.xy/max(uLight.z,0.2);
     float lit=clamp((R-length(toward))/(0.25*R)+0.5,0.0,1.0);
     vec3 plastic=vec3(0.16,0.018,0.012);                  // red diffused epoxy, unlit
-    col=plastic*(0.25+0.75*max(dot(n,uLight),0.0)*lit);
+    cd=plastic*(0.25+0.75*max(dot(n,uLight),0.0)*lit);
     // The glow from the chip inside: brightest at the centre, through the diffused dome.
-    float core=1.0-rd/Rd;
-    col+=uLed1*vec3(1.0,0.06,0.02)*(0.30+0.85*core*core);
-    col+=uLed1*vec3(1.0,0.35,0.20)*0.18*smoothstep(0.75,1.0,core);
+    float core=max(0.0,1.0-rd/Rd);
+    cd+=uLed1*vec3(1.0,0.06,0.02)*(0.30+0.85*core*core);
+    cd+=uLed1*vec3(1.0,0.35,0.20)*0.18*smoothstep(0.75,1.0,core);
     // The lamp mirrored in the dome's glossy surface.
     vec3 hv=normalize(uLight+v);
     float a=acos(clamp(dot(n,hv),-1.0,1.0));
-    col+=vec3(0.9)*fresnelN(max(dot(n,v),0.0),1.5)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm*0.25*lit;
-   } else {
-    // Between the dome and the rim: the dark hole in the case, a little red light spilling in.
-    col=vec3(0.012,0.010,0.010)+uLed1*vec3(1.0,0.06,0.02)*0.08;
+    cd+=vec3(0.9)*fresnelN(max(dot(n,v),0.0),1.5)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm*0.25*lit;
+    col=mix(col,cd,dome);
    }
    r=mix(r,col,hole);
   }
@@ -236,6 +257,7 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
  let lighting = {angleDeg: 45, azimuthDeg: 315, sourceDeg: 15, exposure: 1};
  let viewing = {polarDeg: 0, azimuthDeg: 0, distanceMm: 300};
  let condition = 'box', scratches = null;
+ let insetMm = null;               // the frame's height above the LCD: the light's depth in its hole
 
  function setup() {
   const none = gl.createTexture();
@@ -255,12 +277,15 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    gl.uniform4f(p.u('uWindow'), g.window.x, g.window.y, g.window.w, g.window.h);
    gl.uniform3f(p.u('uLed'), g.led?.x ?? 0, g.led?.y ?? 0, g.led?.d ?? 0);
    gl.uniform1f(p.u('uLed1'), led);
-   gl.uniform1f(p.u('uLedDepth'), profile.power_led?.depth_mm ?? 1);
+   // The light sits in its hole as deep as the image sits below the print (Frame inset).
+   gl.uniform1f(p.u('uLedDepth'), insetMm ?? profile.power_led?.depth_mm ?? 1);
+   gl.uniform1f(p.u('uBevel'), profile.lens?.print?.bevel_mm ?? .35);
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
    gl.uniform4fv(p.u('uCorners'), g.cornersMm);
    gl.uniform1f(p.u('uInk'), g.ink);
-   // The print faces the whole room: the lamp (slanted) and its diffuse bounces.
-   gl.uniform1f(p.u('uExposure'), lighting.exposure * (lampShare(lighting) + diffuseShare(lighting)));
+   // The print is presentation, not the subject: it keeps one exposure whatever the room's
+   // brightness (owner, v0.56.0). Only the screen answers Lamp brightness and Room light.
+   gl.uniform1f(p.u('uExposure'), 1);
    gl.uniform1f(p.u('uFront'), n);
    const [cx, cy] = windowCentre(g), e = directionVector(viewing.polarDeg, viewing.azimuthDeg), D = viewing.distanceMm;
    gl.uniform3f(p.u('uEye'), cx + e[0] * D, cy + e[1] * D, e[2] * D);
@@ -295,6 +320,8 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
   },
   setLighting(next) { lighting = {...lighting, ...next}; dirty = true; },
   setViewing(next) { viewing = {...viewing, ...next}; dirty = true; },
+  /** The frame's height above the LCD (mm): the power light sits this deep in its hole. */
+  setInset(mm) { const v = mm == null ? null : Number(mm); if (v !== insetMm) { insetMm = v; dirty = true; } },
   /** The power light's brightness, 0 to 1 (createPowerLight). */
   setLight(level) { if (level !== led) { led = level; dirty = true; } },
   get light() { return led; },

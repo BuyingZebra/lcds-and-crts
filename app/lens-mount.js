@@ -79,12 +79,13 @@ export function createLensMount(holder, screenCanvas, profile, activeMm, style =
  function sync(renderer, now = performance.now()) {
   const dt = last === null ? 0 : now - last;
   last = now;
-  const state = JSON.stringify([renderer.lighting, renderer.viewing, renderer.condition]);
+  const state = JSON.stringify([renderer.lighting, renderer.viewing, renderer.condition, renderer.bezelLipMm]);
   if (state !== seen) {
    seen = state;
    frame.setLighting(renderer.lighting);
    frame.setViewing(renderer.viewing);
    frame.setCondition(renderer.condition);
+   frame.setInset(renderer.bezelLipMm);
   }
   frame.setLight(light.update(dt, renderer.power));
   frame.frame();
