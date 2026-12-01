@@ -33,6 +33,19 @@ Physically based simulations of real screens, moving toward a professional produ
 - They review on a phone and on a laptop (AMD Radeon). The Info tab's **Copy report** button produces the diagnostic report they paste back.
 - **Push to `main` by default** (the owner's standing instruction, 2026-11-28): every finished change goes live on `main` so they can review it on the site. They will say when a change should wait; then use a branch. Push checkpoints during long work.
 
+## Next: the three.js frame (agreed 2026-11-30, not started)
+
+The screen feels right; the frame around it (black print, power light, lens reflections, imperfections, bevels, depth) feels fake next to a photo of a real DMG. The owner wants the screen to look "plucked from the Game Boy". Plan, agreed with the owner:
+
+- **Branch `threejs-frame`**, a leap of faith: `main` and the live site stay untouched until the owner approves. Preview a branch with a local server (`python -m http.server` in the repo, then http://localhost:8000/).
+- **Three.js for the presentation only**: the lens print, a thick clear lens slab with rounded, bevelled edges, the well the LCD sits in (depth = Frame inset), the power light as a real dome with a glow. Built in code from our millimetres (`optics/lens.js lensGeometry`). The owner has no Blender skills: everything in code.
+- **The screen engine stays as it is** (its own canvas and WebGL2 context, all the physics). Suggested integration: a three.js canvas replaces the 2D frame canvas (`createLensFrame` in `optics/lens.js`, used by `app/lens-mount.js`) with the same interface (resize, setLighting, setViewing, setLight, setCondition, setInset, frame, dispose), laid over the screen with premultiplied alpha. Over the window, the lens draws only its reflection (alpha 0, so it adds on top of the screen): smudges and haze then sit over the LCD as on a real lens.
+- **Fixed straight-on camera.** No tilt, no gyro (owner: not wanted). Perspective, with the print's plane exactly filling the canvas so the window lines up with the screen's canvas.
+- **Materials do the heavy lifting**: MeshPhysicalMaterial (clear coat, roughness maps), an environment for reflections (RoomEnvironment or a custom softbox scene so the lens shows a soft gradient like the photo), procedural smudge/haze/scratch maps (the scratch set in `optics/scratches.js` exists for the Used condition), the LED's glow.
+- **Keep the v0.56 rules**: the print keeps one exposure (only the screen and the LED's dome answer Lamp brightness and Room light; the LED's own glow does not). No trademarks or logos (no "Nintendo", "GAME BOY", "DOT MATRIX" stripes, no Tetris): our own markings only.
+- **Then the stretch goal**: gkjohnson's three-gpu-pathtracer, rendering the static frame once at Cycles-like quality in the browser (the view never moves), keeping the result.
+- **Test on the owner's real GPU** (laptop, AMD Radeon; and their phone). Show before/after screenshots; flag what is physics, assumed or artistic before merging to `main`.
+
 ## Releases
 
 Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at **v0.37.0**. Bump `sw.js`, `index.html` and `app/main.js` together and list every shipped file in `sw.js` (tests check both). Licence: none yet (all rights reserved); Retro Display Lab's Apache-2.0 licence and NOTICE ship with its data in `third_party/`.
