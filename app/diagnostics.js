@@ -100,7 +100,8 @@ export function formatReport({appVersion, captured, userAgent, viewport, gpu, sc
     : renderer?.dotsPerPixel ? v(renderer.dotsPerPixel) + 'x' + v(renderer.dotsPerPixel) + ' dots per pixel' : 'one point per pixel')
    + ' / state ' + v(renderer?.stateFormat) + ' / GPU memory about ' + v(renderer?.gpuMemoryMB, ' MB', 0),
   'Settings: lamp tilted ' + v(settings?.lighting?.angleDeg, '°', 1) + ' from ' + v(settings?.lighting?.azimuthDeg, '°', 0)
-   + ', ' + v(settings?.lighting?.sourceDeg, '° wide', 1) + ' / diffuse bounces ' + v(100 * (settings?.lighting?.diffuse ?? 0), '%', 0)
+   + ', ' + v(settings?.lighting?.sourceDeg, '° wide', 1) + ' / brightness ' + v(100 * (settings?.lighting?.exposure ?? 1), '%', 0)
+   + (settings?.lighting?.even ? ' / even lighting (art-directed shadows)' : ' / lamp dims with tilt') + ' / diffuse bounces ' + v(100 * (settings?.lighting?.diffuse ?? 0), '%', 0)
    + ' / reflector shadow ' + (settings?.shadow === false ? 'off (inspection)' : 'on') + ' / LCD ' + (settings?.power === false ? 'off' : 'on') + ' / temperature ' + v(settings?.celsius, ' °C', 0)
    + ' / device ' + (Object.entries(settings?.knobs ?? {}).map(([k, x]) => k + ' ' + v(x, '', 2)).join(', ') || 'none'),
   'Shapes (vector input, last frame): ' + (renderer?.vector ? v(renderer.vector.shapes) + ' shapes / ' + v(renderer.vector.stencilled)

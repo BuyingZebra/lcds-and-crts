@@ -39,7 +39,9 @@ export const panel = Object.freeze({
  conditionSwitch: true,           // the lens: in the box, or used (scratches)
  powerSwitch: true,               // the power switch: the LCD loses its drive and the power light goes out
  lightNote: 'Light at an angle crosses the crystal at one point on the way in and another on the way out, so each shape casts a shadow away from the light. '
-  + 'The frame casts a shadow across the gap under the lens the same way. A slanted light also spreads over more screen, so the screen dims as the shadows lengthen.',
+  + 'The frame casts a shadow across the gap under the lens the same way. Direction, depth and softness are set for the look you want, '
+  + 'but every shadow still comes from one lamp through the real glass, so they fall together and soften as they lengthen. '
+  + 'The lighting stays even: a real slanted lamp would also dim the screen (an artistic choice, not physics).',
 
 
  // ---- Info tab -----------------------------------------------------------------
@@ -92,14 +94,17 @@ export const panel = Object.freeze({
     ? 'Used: cleaning swirls (2–5 µm wide), pocket scratches (8–30 µm), three careless scratches (30–80 µm), dense micro-scratches (matched to a photo of a used lens), surface imperfections (tiny dimples) and one light scuff, '
      + 'on the lens front. Sizes from published measurements of scratched clear plastics; numbers, lengths and the scuff assumed (no DMG lens has been measured; wear differs on every unit). '
      + 'A scratch glints where it runs across the line between the lamp and your eye (rough walls widen it); a dimple sparkles from any direction; the scuff glows when its direction lines up. '
-     + 'A small lamp (Lamp size) makes them glint brightly; a shaded lamp hides most'
+     + 'A hard light (Shadow softness) makes them glint brightly; a shaded lamp hides most'
     : 'In the box: the lens as it left the factory. Switch to Used (Surroundings) for typical wear: scratches that catch the lamp'],
    ['Screen lens (assumed)', P.lens.thickness_mm + ' mm (an upper estimate) "high-impact plastic" (n = ' + P.lens.n + ', acrylic assumed) ' + P.lens.gap_mm + ' mm above the LCD, its frame printed on the underside. '
     + 'The room light mirrors off the lens front, the lens back and the LCD (n = ' + P.oblique.front_index + '): ' + Math.round(100 * lensReflectance(P, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10
     + '% at this light angle, against ' + Math.round(100 * lensReflectance({...P, lens: null}, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10 + '% for the bare LCD'],
    ['Printed frame', 'shades the edges facing the light across the ' + renderer.bezelLipMm + ' mm gap; front glass ' + G.glass_mm + ' mm, the thickest common small-STN glass (0.4–1.1 mm; DMG value not published)'],
-   ['Room light (physics, two values assumed)', 'a lamp at the top left plus its diffuse bounces off the room, from every direction at once. '
-    + 'The lamp casts the shadows and dims with its tilt (cosine law); the bounces light the inside of every shadow, and the frame hides part of their sky near its edge '
+   ['Room light (physics, two values assumed, one artistic choice)', 'a lamp plus its diffuse bounces off the room, from every direction at once. '
+    + 'The lamp casts the shadows; its direction, tilt and size are set for the shadows they cast (art-directed), and it lights the screen evenly at '
+    + Math.round(100 * (renderer.lighting.exposure ?? 1)) + '% brightness'
+    + (renderer.lighting.even ? ' (artistic: a real lamp dims with its tilt by the cosine law, ' + Math.round(100 * Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) + '% at this tilt)' : ', dimmed with its tilt (cosine law)')
+    + '. The bounces light the inside of every shadow, and the frame hides part of their sky near its edge '
     + '(exact form factor through the window: half at the edge, a quarter in a corner). Assumed: the bounces\' share (default 35%, a room lit by one lamp is typically 30–50%), '
     + 'and that the measured colours were lit straight on. Approximated: the bounces\' spread through the glass as a Gaussian, and the glass under the frame as an equivalent height of air'],
    ...(P.lens.print ? [['Lens print (a design choice, after the real lens)', 'black print fitted around the panel, '

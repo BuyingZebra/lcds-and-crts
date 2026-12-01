@@ -17,11 +17,13 @@ const freeze = o => { for (const v of Object.values(o)) if (v && typeof v === 'o
 export const DEFAULTS = freeze({
  /** The room: shared by every screen. */
  room: {
-  // Room light: a lamp at the top left (fixed), tilted 19 degrees from straight on
+  // Room light: a lamp at the top left, tilted 19 degrees from straight on
   // (at 45 degrees the DMG-01's reflector shadow doubles thin lines), 15 degrees wide;
   // its diffuse bounces give 35% of the light on the screen (assumed: a room lit by
   // one lamp, typically 30-50%; not measured), at normal room brightness.
-  lighting: {angleDeg: 19, azimuthDeg: 315, sourceDeg: 15, diffuse: .35, exposure: 1},
+  // even: the lamp's tilt and direction set the shadows only, never the brightness
+  // (art-directed shadows, the owner's choice since v0.52.0; not physical, see room.js slantLight).
+  lighting: {angleDeg: 19, azimuthDeg: 315, sourceDeg: 15, diffuse: .35, exposure: 1, even: true},
   /** panel temperature (°C), on screens where it matters */
   celsius: 25,
   /** reflector shadow, on screens that offer the inspection switch; off is not physical */

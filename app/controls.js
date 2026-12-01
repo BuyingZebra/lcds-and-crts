@@ -10,6 +10,7 @@
 
 import {kindOf} from './screens.js';
 import {DEFAULTS, defaultKnobs} from './defaults.js';
+import {refractionOffsetMm} from '../optics/room.js';
 
 
 
@@ -56,11 +57,16 @@ function castShadow({angleDeg, azimuthDeg}) {
 // Applying settings to a renderer
 // ===========================================================================
 
+/** The room light as a screen takes it. Brightness (exposure) is the lamp's on a reflective
+ * screen; a screen that makes its own light (one with a room-brightness control) keeps 1. */
+const lightingFor = (def, profile, lighting = settings.lighting) =>
+ def.roomLight(profile) ? {...lighting, exposure: 1} : {...lighting};
+
 /** Give a renderer the room and its device's knob positions. */
 export function applySettings(screen, profile, renderer) {
  const def = kindOf(screen).definition;
  def.prepare(renderer);
- renderer.setLighting(settings.lighting);
+ renderer.setLighting(lightingFor(def, profile));
  castShadow(settings.lighting);
  const range = def.temperatureRange(profile);
  if (range) renderer.setTemperature(clampTo(range, settings.celsius));
@@ -103,7 +109,7 @@ function slider({label, min, max, step, value, format, onInput, ends}) {
 
 
 // ---------------------------------------------------------------------------
-// The light: a lamp at the top left (fixed), and its diffuse bounces
+// The light: a lamp (direction, tilt, size, brightness), and its diffuse bounces
 // ---------------------------------------------------------------------------
 
 const MAX_TILT_DEG = 75;                          // Distance at its end: the light 75 degrees off straight on
@@ -117,6 +123,16 @@ const distanceOf = deg => Math.round(100 * Math.tan(Math.min(MAX_TILT_DEG, deg) 
 /** Size (0-100) to the light's width (degrees across), on a log scale. */
 const sourceOf = v => +(SOURCE_MIN_DEG * (SOURCE_MAX_DEG / SOURCE_MIN_DEG) ** (v / 100)).toPrecision(3);
 const softnessOf = deg => Math.round(100 * Math.log(Math.max(SOURCE_MIN_DEG, deg) / SOURCE_MIN_DEG) / Math.log(SOURCE_MAX_DEG / SOURCE_MIN_DEG));
+
+/** Shadow direction (where the shadows fall, degrees clockwise from up) to and from the
+ * lamp's azimuth (where the light comes from): opposite sides. */
+const azimuthOf = shadowDeg => (shadowDeg + 180) % 360;
+const shadowDirOf = azimuthDeg => Math.round((azimuthDeg + 180) % 360);
+const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
+const showDirection = deg => ARROWS[Math.round(deg / 45) % 8] + ' ' + deg + '°';
+
+/** Brightness (%) of the room light: the exposure, 100% = the measured colours. */
+const BRIGHTNESS = [25, 200];
 
 /** An on/off switch: its state, its label for that state, and what a click does. */
 function toggle(get, text, flip) {
@@ -143,17 +159,29 @@ export function createControls(el, currentRenderer) {
   // ---- Room light: the same for every screen
   const setLight = next => {
    Object.assign(settings.lighting, next);
-   currentRenderer().setLighting(next);
+   currentRenderer().setLighting(lightingFor(def, profile, next));
    castShadow(settings.lighting);
   };
+  // Art-directed shadows on even lighting (v0.52.0): the lamp lights the screen evenly
+  // (lighting.even), and its direction, tilt and size are set for the shadows they cast.
+  // Every shadow (the reflector's and the frame's) still comes from that one lamp ray
+  // through the real glass, so they fall the same way and soften as they lengthen.
+  const geometry = profile?.sources?.geometry;
+  const reflective = !def.roomLight(profile);
   el.lighting.replaceChildren(
-   // Distance: how far the shadows reach. The lamp tilts away from straight on; the
-   // panel's own gaps (the rear glass, the lens above the screen) turn that into length,
-   // and a slanted lamp spreads over more screen, so the screen dims as it tilts.
-   slider({label: 'Distance', min: 0, max: 100, step: 1, value: distanceOf(settings.lighting.angleDeg),
-    format: String, onInput: v => setLight({angleDeg: tiltOf(v)})}),
-   // Shadow: the lamp's size, from a point (hard edges) to a broad source (soft edges).
-   slider({label: 'Shadow', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
+   // Brightness: the light's strength, on a reflective screen. 100% shows the measured colours.
+   ...!reflective ? [] : [slider({label: 'Brightness', min: BRIGHTNESS[0], max: BRIGHTNESS[1], step: 5, value: Math.round(100 * (settings.lighting.exposure ?? 1)),
+    format: v => v + '%', onInput: v => setLight({exposure: v / 100})})],
+   // Shadow direction: where the shadows fall; the lamp sits on the opposite side.
+   slider({label: 'Shadow direction', min: 0, max: 355, step: 5, value: shadowDirOf(settings.lighting.azimuthDeg),
+    format: showDirection, onInput: v => setLight({azimuthDeg: azimuthOf(v)})}),
+   // Shadow depth: how far the shadows reach. Set as the lamp's tilt (even in shadow length
+   // across a gap); shown, where the panel has one, as the reflector shadow's offset.
+   slider({label: 'Shadow depth', min: 0, max: 100, step: 1, value: distanceOf(settings.lighting.angleDeg),
+    format: v => geometry ? refractionOffsetMm(geometry, tiltOf(v)).toFixed(2) + ' mm' : String(v),
+    onInput: v => setLight({angleDeg: tiltOf(v)})}),
+   // Shadow softness: the lamp's size, from a point (hard edges) to a broad source (soft edges).
+   slider({label: 'Shadow softness', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
     format: String, ends: ['hard', 'soft'], onInput: v => setLight({sourceDeg: sourceOf(v)})}),
    // Diffuse bounces: the lamp's light off the walls and ceiling, from everywhere at once.
    // It lights the inside of every shadow; 0 is a lamp in a black room.

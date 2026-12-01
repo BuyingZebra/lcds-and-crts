@@ -113,6 +113,17 @@ test('lamp and bounces: straight on they add to the measured light; the lamp dim
  assert.ok(Math.abs(Room.lampShare(L(0)) + Room.diffuseShare(L(0)) - 1) < 1e-12);
  assert.ok(Math.abs(Room.lampShare(L(60)) - .65 * .5) < 1e-9);
 });
+test('even lighting (art-directed shadows): the tilt moves the shadows, never the brightness', async () => {
+ const P = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../profiles/dmg-01-stn.json', import.meta.url)));
+ const L = t => ({angleDeg: t, azimuthDeg: 315, sourceDeg: 15, diffuse: .35, even: true});
+ for (const t of [0, 19, 45, 75]) assert.ok(Math.abs(Room.lampShare(L(t)) + Room.diffuseShare(L(t)) - 1) < 1e-12, 'tilt ' + t);
+ // The shadows still follow the lamp: deeper with tilt, softer as they deepen, on the far side from the light.
+ const k = t => Room.shadowKernel(P, L(t)), len = t => Math.hypot(k(t).mean.x, k(t).mean.y);
+ assert.ok(len(45) > len(19) && len(19) > len(0));
+ assert.ok(k(45).sigmaTangentialMm > k(19).sigmaTangentialMm);
+ const far = Room.shadowKernel(P, {...L(30), azimuthDeg: 135}).mean, near = k(30).mean;
+ assert.ok(Math.abs(far.x + near.x) < 1e-12 && Math.abs(far.y + near.y) < 1e-12, 'opposite light, opposite shadow');
+});
 test('the frame\'s lamp shadow: its two blurs add (one lamp direction decides both)', async () => {
  const P = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../profiles/dmg-01-stn.json', import.meta.url)));
  const L = {angleDeg: 19, azimuthDeg: 315, sourceDeg: 15};

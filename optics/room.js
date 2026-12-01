@@ -169,8 +169,13 @@ export const glareShown = () => 0;
 /** How much of the room light falls on each square millimetre of a screen facing up,
  * relative to the light straight on: cos(tilt). A slanted beam spreads the same light
  * over more screen (Lambert's cosine law). The measured colours are taken as lit straight
- * on (assumed: the measurement's light angle is not published). */
-export const slantLight = ({angleDeg}) => Math.cos(rad(Math.min(89.9, Math.max(0, angleDeg))));
+ * on (assumed: the measurement's light angle is not published).
+ *
+ * Even lighting (lighting.even, the owner's choice since v0.52.0, not physical): the lamp
+ * lights the screen as if straight on whatever its tilt, so the tilt sets only where and
+ * how far the shadows fall (art-directed shadows) and the brightness stays the measured
+ * colours'. Every shadow still comes from the same lamp ray through the same glass. */
+export const slantLight = ({angleDeg, even}) => even ? 1 : Math.cos(rad(Math.min(89.9, Math.max(0, angleDeg))));
 
 const normCache = new Map();
 
