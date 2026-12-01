@@ -76,3 +76,28 @@ void main(){
  }
  o=sum/w;
 }`;
+
+
+// The lamp's soft shadow (optics/room.js lampSamples): the light entering the crystal from
+// each direction on the lamp's disc, each crossing the frame's window on its own line, averaged.
+// uSrc holds the first pass with no frame (rgb); xy of uS is a direction's entry shift (px),
+// zw where its ray crossed the frame's plane from there (mm); uW its weight.
+export const MAX_LAMP_SAMPLES = 64;
+export const PENUMBRA_FS = `#version 300 es
+precision highp float;
+uniform sampler2D uSrc;uniform vec2 uSize,uPanelMm;uniform float uPxPerMm,uHeightPx;uniform int uN;
+uniform vec4 uS[${MAX_LAMP_SAMPLES}];uniform float uW[${MAX_LAMP_SAMPLES}];
+out vec4 o;
+// Inside the window along one axis, its edge drawn across one pixel.
+float inside(float d){return clamp(d*uPxPerMm+0.5,0.0,1.0);}
+void main(){
+ vec2 p=gl_FragCoord.xy;vec3 sum=vec3(0.0);
+ for(int i=0;i<${MAX_LAMP_SAMPLES};i++){
+  if(i>=uN)break;
+  vec2 e=p+uS[i].xy;
+  vec2 q=vec2(e.x,uHeightPx-e.y)/uPxPerMm+uS[i].zw;
+  float lit=inside(q.x)*inside(uPanelMm.x-q.x)*inside(q.y)*inside(uPanelMm.y-q.y);
+  sum+=uW[i]*lit*texture(uSrc,e/uSize).rgb;
+ }
+ o=vec4(sum,1.0);
+}`;

@@ -11,7 +11,8 @@
  * The physics is the DMG-01 panel's (panels/dmg-01/model.js), run per drive level. */
 
 import {createGPU, createSurface, createMeter} from '../../gpu/webgl.js';
-import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm, lampShare, diffuseShare, diffuseGeometry, frameEdgeSigmaMm} from '../../optics/room.js';
+import {clamp, directionVector, bezelShiftMm, bezelPenumbraMm, glareSigma, glareNorm, glareShown, shadowKernel, entryOffsetMm, lampShare, diffuseShare, diffuseGeometry, frameEdgeSigmaMm, lampSamples} from '../../optics/room.js';
+import {PENUMBRA_FS, MAX_LAMP_SAMPLES} from '../../gpu/glsl.js';
 import {checkProfile, contrastConditions, temperatureScale, powerFactor, stickingVolts, metastableChance} from '../../panels/dmg-01/model.js';
 import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratches.js';
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, MAX_POINTS} from './shaders.js';
@@ -67,6 +68,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
  let contrast = profile.contrast.value;
  let scene = [];                   // [{shape, matrix}] in panel millimetres
  let shadow = true;                // false: light leaves where it entered (for inspection; not physical)
+ let lampSampleCount = 0;           // directions sampled on the lamp's disc, last frame
  let points = 1;                   // points per pixel, each way
 
 
@@ -76,7 +78,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
 
  function setup() {
   res = {
-   update: gpu.program(UPDATE_FS), entry: gpu.program(ENTRY_FS), blur: gpu.program(BLUR_FS), display: gpu.program(DISPLAY_FS),
+   update: gpu.program(UPDATE_FS), entry: gpu.program(ENTRY_FS), blur: gpu.program(BLUR_FS), penumbra: gpu.program(PENUMBRA_FS), display: gpu.program(DISPLAY_FS),
    drift: gpu.texture(), optical: gpu.texture(), targetQ: gpu.texture(), metaQ: gpu.texture(), color: gpu.texture(), painter: createVectorPainter(gl),
    content: null, contentFb: null, stencil: null, sets: [], fields: [], size: null,
    none: gpu.texture()   // a 1 x 1 stand-in for Q1 when there are at most 8 points
@@ -271,27 +273,41 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
    gl.uniform1f(p.u('uHeightPx'), H);
    gl.uniform1i(p.u('uDiffuse'), diffuse ? 1 : 0);
+   gl.uniform1i(p.u('uBare'), !diffuse && shadow ? 1 : 0);
    gl.uniform1f(p.u('uViewH'), sky.heightMm);
   });
   entry(res.fields[0], false);
   entry(res.fields[2], true);
 
-  // ---- 3. Spread of entry points (only with the shadow on)
-  gpu.section('shadow blur');
+  // ---- 3. The lamp's disc and the diffuse bounces' spread (only with the shadow on)
+  gpu.section('shadow');
   const kernel = shadowKernel(profile, lighting);
   if (shadow) {
-   const radial = [kernel.radial.x, -kernel.radial.y], across = [-radial[1], radial[0]];
+   // The diffuse bounces enter from every direction: an even spread all round.
    const blur = (src, dst, dir, sigmaMm) => gpu.draw(res.blur, dst.fb, size, p => {
     gpu.bind(p, 0, 'uSrc', src.tex);
     gl.uniform2f(p.u('uDir'), dir[0], dir[1]);
     gl.uniform2f(p.u('uSize'), W, H);
     gl.uniform1f(p.u('uSigma'), sigmaMm * pxPerMm);
    });
-   blur(res.fields[0], res.fields[1], radial, kernel.sigmaRadialMm);
-   blur(res.fields[1], res.fields[0], across, kernel.sigmaTangentialMm);
-   // The diffuse bounces enter from every direction: an even spread all round.
    blur(res.fields[2], res.fields[1], [1, 0], sky.spreadMm);
    blur(res.fields[1], res.fields[2], [0, 1], sky.spreadMm);
+   // The lamp: every direction on its disc casts its own sharp shadow through the glass and
+   // past the frame; their average is the soft shadow (solid core, fade at the edge).
+   const samples = lampSamples(profile, lighting, frameHeightMm(), pxPerMm, MAX_LAMP_SAMPLES);
+   const S = new Float32Array(4 * MAX_LAMP_SAMPLES), Wt = new Float32Array(MAX_LAMP_SAMPLES);
+   samples.forEach((s, i) => { S.set([s.entry.x * pxPerMm, -s.entry.y * pxPerMm, s.frame.x, s.frame.y], 4 * i); Wt[i] = s.weight; });
+   lampSampleCount = samples.length;
+   gpu.draw(res.penumbra, res.fields[1].fb, size, p => {
+    gpu.bind(p, 0, 'uSrc', res.fields[0].tex);
+    gl.uniform2f(p.u('uSize'), W, H);
+    gl.uniform2f(p.u('uPanelMm'), W / pxPerMm, H / pxPerMm);
+    gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
+    gl.uniform1f(p.u('uHeightPx'), H);
+    gl.uniform1i(p.u('uN'), samples.length);
+    gl.uniform4fv(p.u('uS'), S);
+    gl.uniform1fv(p.u('uW'), Wt);
+   });
   }
 
   // ---- 4. Second pass, weighted by coverage, plus glare
@@ -300,7 +316,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   const mean = {x: kernel.mean.x - toView.x, y: kernel.mean.y - toView.y};
   gpu.draw(res.display, null, size, p => {
    gpu.bind(p, 0, 'uMean', state.tex[2]);
-   gpu.bind(p, 1, 'uField', res.fields[0].tex);
+   gpu.bind(p, 1, 'uField', res.fields[shadow ? 1 : 0].tex);
    gpu.bind(p, 9, 'uDiffuseField', res.fields[2].tex);
    gpu.bind(p, 6, 'uMeta', state.tex[3]);
    gl.uniform1f(p.u('uLamp'), lampShare(lighting));
@@ -431,7 +447,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   /** The driven area within the canvas (mm); outside it the LCD is undriven. */
   get active() { return {...activeMm}; },
   info() {
-   return {version: VERSION, stateFormat: 'per point: 16-bit state, 2-bit level; per pixel: ion charge', retention: true,
+   return {lampSamples: lampSampleCount, version: VERSION, stateFormat: 'per point: 16-bit state, 2-bit level; per pixel: ion charge', retention: true,
     width: surface.W, height: surface.H, pxPerMm: surface.pxPerMm, fps: meter.fps, input: 'vector',
     dotsPerPixel: points, dotPitchUm: 1000 / (surface.pxPerMm * points), pointsPerPixel: points,
     // Per pixel: two state sets ((16 or 32) + 8 + 16 bytes), three light fields (8 each), points (1 byte + 1 stencil each).

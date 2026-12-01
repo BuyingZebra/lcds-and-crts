@@ -75,6 +75,73 @@ export function shadowKernel(profile, {angleDeg, azimuthDeg, sourceDeg}) {
 
 
 // ---------------------------------------------------------------------------
+// The lamp as a disc (v0.54.0): soft shadows the way a path tracer makes them
+// ---------------------------------------------------------------------------
+//
+// A lamp of angular diameter sourceDeg is a disc of directions round its centre (as a
+// sun light's Angle in Cycles). Every direction on the disc casts its own sharp shadow
+// through the real glass; the soft shadow is their average: a solid core (umbra) where
+// every direction is blocked and a fade (penumbra) where some are, lying between the
+// shadows of the disc's two edges. Directions are spread evenly over the disc (a Vogel
+// spiral), each weighted by the light it brings (cos of its tilt, Lambert); directions
+// at or below the screen's plane bring none.
+
+const GOLDEN = Math.PI * (3 - Math.sqrt(5));
+
+/** The lamp's directions: n points evenly over its disc, as {angleDeg, azimuthDeg, weight}
+ * with the weights summing to 1. */
+export function lampDirections({angleDeg, azimuthDeg, sourceDeg}, n) {
+ const c = directionVector(angleDeg, azimuthDeg);
+ // Two unit vectors across the disc, perpendicular to its centre.
+ const ref = Math.abs(c[2]) < .9 ? [0, 0, 1] : [1, 0, 0];
+ const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+ const norm = v => { const l = Math.hypot(...v); return v.map(x => x / l); };
+ const u = norm(cross(c, ref)), v = cross(c, u);
+ const radius = rad(Math.max(0, sourceDeg)) / 2, out = [];
+ let total = 0;
+ for (let i = 0; i < n; i++) {
+  const r = n > 1 ? radius * Math.sqrt((i + .5) / n) : 0, phi = i * GOLDEN;
+  const s = Math.sin(r), k = Math.cos(r);
+  const d = [0, 1, 2].map(j => k * c[j] + s * (Math.cos(phi) * u[j] + Math.sin(phi) * v[j]));
+  const weight = Math.max(0, d[2] - .0175);                        // nothing from at or below ~89°
+  const polar = Math.acos(clamp(d[2], -1, 1)) * 180 / Math.PI;
+  const az = (Math.atan2(d[0], -d[1]) * 180 / Math.PI + 360) % 360;
+  out.push({angleDeg: Math.min(89, polar), azimuthDeg: az, weight});
+  total += weight;
+ }
+ if (total <= 0) return [{angleDeg: Math.min(89, angleDeg), azimuthDeg, weight: 1}];
+ return out.filter(d => d.weight > 0).map(d => ({...d, weight: d.weight / total}));
+}
+
+/** The lamp's shadow samples for a screen: for each direction, where the light that leaves a
+ * point entered the crystal (entry, mm, relative to the lamp's centre direction's) and where it
+ * crossed the frame's plane from there (frame, mm), with its weight. The number of directions
+ * follows the spread they make, in pixels, so a hard lamp costs one and a broad one up to max. */
+export function lampSamples(profile, lighting, lipMm, pxPerMm, max = 64) {
+ const centre = entryOffsetMm(profile, lighting.angleDeg, lighting.azimuthDeg);
+ // How far apart the directions' shadows land, in pixels: the pixels' shadows (entry
+ // points) and the frame's (where each ray crossed the frame), whichever spreads more.
+ const reach = dirs => {
+  const extent = pts => {
+   const xs = pts.map(q => q.x), ys = pts.map(q => q.y);
+   return Math.hypot(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
+  };
+  const entries = dirs.map(d => entryOffsetMm(profile, d.angleDeg, d.azimuthDeg));
+  const frames = dirs.map((d, i) => { const b = bezelShiftMm(profile, d, lipMm); return {x: entries[i].x + b.x, y: entries[i].y + b.y}; });
+  return Math.max(extent(entries), extent(frames)) * pxPerMm;
+ };
+ // Enough directions that, across any edge, neighbouring shadows lie under a pixel apart
+ // (n directions over a disc land at n different distances from a straight edge).
+ const spreadPx = reach(lampDirections(lighting, 16));
+ const n = Math.max(1, Math.min(max, Math.ceil(spreadPx * 1.5)));
+ return lampDirections(lighting, n).map(d => {
+  const e = entryOffsetMm(profile, d.angleDeg, d.azimuthDeg), b = bezelShiftMm(profile, d, lipMm);
+  return {entry: {x: e.x - centre.x, y: e.y - centre.y}, frame: b, weight: d.weight};
+ });
+}
+
+
+// ---------------------------------------------------------------------------
 // Front-surface glare
 // ---------------------------------------------------------------------------
 

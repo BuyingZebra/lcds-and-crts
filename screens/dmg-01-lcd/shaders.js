@@ -135,7 +135,7 @@ void main(){
 export const ENTRY_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform sampler2D uMean;
-uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uPxPerMm,uHeightPx,uViewH;uniform bool uDiffuse;
+uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uPxPerMm,uHeightPx,uViewH;uniform bool uDiffuse,uBare;
 out vec4 o;
 ${BEZEL_STEP}
 ${WINDOW_VIEW}
@@ -144,7 +144,8 @@ void main(){
  vec3 t=texelFetch(uMean,p,0).rgb;
  vec2 mm=vec2(gl_FragCoord.x,uHeightPx-gl_FragCoord.y)/uPxPerMm,q=mm+uBezelShift;
  float lit=uDiffuse?windowView(mm,uPanelMm,uViewH):step1(q.x)*step1(uPanelMm.x-q.x)*step1(q.y)*step1(uPanelMm.y-q.y);
- o=vec4(t*lit,lit);
+ // uBare: the lamp's light before the frame (the lamp's disc shades each direction itself).
+ o=vec4(uBare?t:t*lit,lit);
 }`;
 
 

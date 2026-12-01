@@ -80,7 +80,8 @@ export const panel = Object.freeze({
     + Math.round(1 / (R.release_per_frame * P.panel.refresh_hz) / 60) + ' min), leaving a faint image'
     + (i.retention ? '' : ' (off: needs 32-bit float targets)')],
    ['Reflector shadow', 'light crosses the crystal twice, entering ' + (offset * 1000).toFixed(0) + ' µm from where it leaves at this light angle '
-    + '(refraction through ' + G.glass_mm + ' mm glass and a ' + G.rear_polarizer_mm + ' mm polarizer, assumed), softened by the light\'s size; '
+    + '(refraction through ' + G.glass_mm + ' mm glass and a ' + G.rear_polarizer_mm + ' mm polarizer, assumed). The lamp is a disc of light (as a sun light\'s angle in Cycles): each direction across it casts its own sharp shadow through the glass and past the frame, '
+    + 'and their average is the soft shadow, a solid core with a fade on the side away from the light' + (renderer.info().lampSamples ? ' (' + renderer.info().lampSamples + ' directions at this size)' : '') + '; '
     + 'each pass carries the square root of the measured colour'],
    ['LCD power (relaxation assumed)', 'switched off, the panel has no drive and relaxes to its unpowered rest, the measured disabled colour ('
     + hex(P.palette.srgb8.disabled) + '), with a time constant of about ' + Math.round(powerTauS(P, renderer.temperature, false) * 1000) + ' ms at this temperature; switched on, it returns in about '

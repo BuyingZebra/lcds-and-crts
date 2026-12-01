@@ -124,6 +124,27 @@ test('even lighting (art-directed shadows): the tilt moves the shadows, never th
  const far = Room.shadowKernel(P, {...L(30), azimuthDeg: 135}).mean, near = k(30).mean;
  assert.ok(Math.abs(far.x + near.x) < 1e-12 && Math.abs(far.y + near.y) < 1e-12, 'opposite light, opposite shadow');
 });
+test('the lamp as a disc (as a sun light\'s angle in Cycles): directions inside it, weights summing to 1', async () => {
+ const P = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../profiles/dmg-01-stn.json', import.meta.url)));
+ const L = {angleDeg: 40, azimuthDeg: 315, sourceDeg: 30};
+ const dirs = Room.lampDirections(L, 64), c = Room.directionVector(40, 315);
+ assert.ok(Math.abs(dirs.reduce((a, d) => a + d.weight, 0) - 1) < 1e-9);
+ for (const d of dirs) {
+  const v = Room.directionVector(d.angleDeg, d.azimuthDeg), cos = v[0] * c[0] + v[1] * c[1] + v[2] * c[2];
+  assert.ok(Math.acos(Math.min(1, cos)) <= Room.rad(15) + 1e-9, 'inside the disc');
+ }
+ // A lamp tilted further than its own radius lights from one side only: every direction's
+ // shadow falls on the far side from the light (no shadow toward the light).
+ const ax = Math.sin(Room.rad(315)), ay = -Math.cos(Room.rad(315));
+ for (const s of Room.lampSamples(P, L, 1, 20)) {
+  const e = Room.entryOffsetMm(P, 40, 315), x = s.entry.x + e.x, y = s.entry.y + e.y;
+  assert.ok(x * ax + y * ay > 0, 'entry toward the light, so the shadow falls away from it');
+ }
+ // A hard lamp needs one direction; a broad one many, never more than the cap.
+ assert.equal(Room.lampSamples(P, {...L, angleDeg: 19, sourceDeg: .5}, 1, 15).length, 1);
+ const broad = Room.lampSamples(P, {...L, sourceDeg: 60}, 1, 30).length;
+ assert.ok(broad > 16 && broad <= 64, 'broad ' + broad);
+});
 test('the frame\'s lamp shadow: its two blurs add (one lamp direction decides both)', async () => {
  const P = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../profiles/dmg-01-stn.json', import.meta.url)));
  const L = {angleDeg: 19, azimuthDeg: 315, sourceDeg: 15};

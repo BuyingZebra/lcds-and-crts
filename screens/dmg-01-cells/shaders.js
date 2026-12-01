@@ -68,7 +68,7 @@ vec3 transAt(vec2 mm,vec2 footMm){
 
 export const ENTRY_FS = `#version 300 es
 precision highp float;precision highp int;
-uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uFieldPerMm,uFieldH,uViewH;uniform bool uDiffuse;
+uniform vec2 uPanelMm,uBezelShift;uniform float uBezelSigma,uFieldPerMm,uFieldH,uViewH;uniform bool uDiffuse,uBare;
 out vec4 o;
 ${PALETTE}
 ${CELLS}
@@ -80,7 +80,9 @@ void main(){
  // blocks it outside the window. The diffuse bounces: the sky seen through the window.
  vec2 q=mm+uBezelShift;
  float lit=uDiffuse?windowView(mm,uPanelMm,uViewH):step1(q.x)*step1(uPanelMm.x-q.x)*step1(q.y)*step1(uPanelMm.y-q.y);
- o=vec4(transAt(mm,vec2(1.0/uFieldPerMm))*lit,lit);
+ // uBare: the lamp's light before the frame (the lamp's disc shades each direction itself).
+ vec3 t=transAt(mm,vec2(1.0/uFieldPerMm));
+ o=vec4(uBare?t:t*lit,lit);
 }`;
 
 

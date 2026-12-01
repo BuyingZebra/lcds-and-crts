@@ -98,7 +98,8 @@ export function formatReport({appVersion, captured, userAgent, viewport, gpu, sc
   'Panel: ' + v(renderer?.width) + 'x' + v(renderer?.height) + ' px / ' + v(renderer?.pxPerMm, ' px per mm') + ' / '
    + (renderer?.pointsPerPixel ? v(renderer.pointsPerPixel) + 'x' + v(renderer.pointsPerPixel) + ' points per pixel (memory per point)'
     : renderer?.dotsPerPixel ? v(renderer.dotsPerPixel) + 'x' + v(renderer.dotsPerPixel) + ' dots per pixel' : 'one point per pixel')
-   + ' / state ' + v(renderer?.stateFormat) + ' / GPU memory about ' + v(renderer?.gpuMemoryMB, ' MB', 0),
+   + ' / state ' + v(renderer?.stateFormat) + ' / GPU memory about ' + v(renderer?.gpuMemoryMB, ' MB', 0)
+   + (renderer?.lampSamples ? ' / lamp sampled at ' + renderer.lampSamples + ' directions' : ''),
   'Settings: lamp tilted ' + v(settings?.lighting?.angleDeg, '°', 1) + ' from ' + v(settings?.lighting?.azimuthDeg, '°', 0)
    + ', ' + v(settings?.lighting?.sourceDeg, '° wide', 1) + ' / lamp ' + v(100 * (settings?.lighting?.exposure ?? 1) * (1 - (settings?.lighting?.diffuse ?? 0)), '%', 0)
    + (settings?.lighting?.even ? ' / even lighting (art-directed shadows)' : ' / lamp dims with tilt') + ' / room light ' + v(100 * (settings?.lighting?.exposure ?? 1) * (settings?.lighting?.diffuse ?? 0), '%', 0)
