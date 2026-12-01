@@ -35,7 +35,11 @@ const FIELD_PER_PIXEL = 2;         // light-field points per screen pixel, each 
 export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6, widthMm, heightMm, active = null, lens = null} = {}) {
  let profile = checkProfile(initialProfile);
  let geometry = cellGeometry(profile);
- const frameHeightMm = () => profile.lens?.gap_mm ?? 1;
+ // The frame's height above the LCD: the lens gap (profile, assumed), or the Frame inset
+ // setting (v0.55.0). It sets the frame's shadow and how much room light the frame hides;
+ // the pixels' own shadows (the fixed rear glass) do not depend on it.
+ let insetMm = null;
+ const frameHeightMm = () => insetMm ?? profile.lens?.gap_mm ?? 1;
  const gridAt = [active?.x ?? 0, active?.y ?? 0];
  const lensOffset = lens?.offsetMm ?? [0, 0], lensSize = lens?.sizeMm ?? [widthMm ?? geometry.widthMm, heightMm ?? geometry.heightMm];
  const surface = createSurface(canvas, {widthMm: widthMm ?? geometry.widthMm, heightMm: heightMm ?? geometry.heightMm, maxPixels, canvasContent: false});
@@ -375,6 +379,8 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   setViewing(next) { viewing = {...viewing, ...next}; },
   get shadow() { return shadow; },
   setShadow(on) { shadow = Boolean(on); },
+  /** The frame's height above the LCD (mm); null = the profile's lens gap. */
+  setInset(mm) { insetMm = mm == null ? null : Math.max(.1, Number(mm)); },
   get grain() { return grainOn; },
   setGrain(on) { grainOn = Boolean(on); },
   get condition() { return condition; },

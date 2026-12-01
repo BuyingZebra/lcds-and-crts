@@ -37,7 +37,11 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
  const activeMm = active ?? {x: 0, y: 0, w: widthMm, h: heightMm};
  const lensOffset = lens?.offsetMm ?? [0, 0], lensSize = lens?.sizeMm ?? [widthMm, heightMm];
  // The frame printed on the lens's underside sits an air gap above the LCD.
- const frameHeightMm = () => profile.lens?.gap_mm ?? bezelLipMm;
+ // The frame's height above the LCD: the lens gap (profile, assumed), or the Frame inset
+ // setting (v0.55.0). It sets the frame's shadow and how much room light the frame hides;
+ // the pixels' own shadows (the fixed rear glass) do not depend on it.
+ let insetMm = null;
+ const frameHeightMm = () => insetMm ?? profile.lens?.gap_mm ?? bezelLipMm;
  let profile = checkProfile(initialProfile);
  // The pixel cap only guards against absurd sizes: memory per pixel is small.
  const surface = createSurface(canvas, {widthMm, heightMm, maxPixels, canvasContent: false});
@@ -408,7 +412,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
 
  return Object.freeze({
   get profile() { return profile; },
-  beginContent: surface.beginContent, frame, resize, reset, sample, get bezelLipMm() { return frameHeightMm(); },
+  beginContent: surface.beginContent, frame, resize, reset, sample, get bezelLipMm() { return frameHeightMm(); }, get insetMm() { return frameHeightMm(); },
   setProfile(next) {
    profile = checkProfile(next);
    if (res && !gpu.lost) { uploadTables(); init = 1; }
@@ -425,6 +429,8 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   setViewing(next) { viewing = {...viewing, ...next}; },
   get shadow() { return shadow; },
   setShadow(on) { shadow = Boolean(on); },
+  /** The frame's height above the LCD (mm); null = the profile's lens gap. */
+  setInset(mm) { insetMm = mm == null ? null : Math.max(.1, Number(mm)); },
   /** The reflector's grain (on by default); the checks switch it off to compare flat colours. */
   get grain() { return grainOn; },
   setGrain(on) { grainOn = Boolean(on); },

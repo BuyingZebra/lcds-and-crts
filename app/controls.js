@@ -10,7 +10,6 @@
 
 import {kindOf} from './screens.js';
 import {DEFAULTS, defaultKnobs} from './defaults.js';
-import {refractionOffsetMm} from '../optics/room.js';
 
 
 
@@ -25,7 +24,7 @@ const settings = defaults();
 
 /** The settings in use for a screen, for the diagnostic report. */
 export function currentSettings(screen) {
- return {lighting: {...settings.lighting}, celsius: settings.celsius, shadow: settings.shadow, used: settings.used, power: settings.power, knobs: {...settings.knobs[screen.id]}};
+ return {lighting: {...settings.lighting}, insetMm: settings.insetMm, celsius: settings.celsius, shadow: settings.shadow, used: settings.used, power: settings.power, knobs: {...settings.knobs[screen.id]}};
 }
 
 /** Every control back to its default: the room and this device's knobs. */
@@ -71,6 +70,7 @@ export function applySettings(screen, profile, renderer) {
  const range = def.temperatureRange(profile);
  if (range) renderer.setTemperature(clampTo(range, settings.celsius));
  if (def.shadowSwitch) renderer.setShadow(settings.shadow);
+ if (def.frameInset) renderer.setInset(settings.insetMm);
  if (def.powerSwitch) renderer.setPower(settings.power);
  if (def.conditionSwitch) renderer.setCondition(settings.used ? 'used' : 'box');
  const room = def.roomLight(profile);
@@ -112,13 +112,9 @@ function slider({label, min, max, step, value, format, onInput, ends}) {
 // The light: a lamp (direction, tilt, size, brightness), and its diffuse bounces
 // ---------------------------------------------------------------------------
 
-const MAX_TILT_DEG = 75;                          // Distance at its end: the light 75 degrees off straight on
-const SOURCE_MIN_DEG = .5, SOURCE_MAX_DEG = 90;   // Size: the sun, to an overcast sky
-
-/** Distance (0-100) to the light's tilt from straight on. A shadow cast across a gap is
- * the gap times tan(tilt), so the slider is even in shadow length, not in angle. */
-const tiltOf = v => +(Math.atan(v / 100 * Math.tan(MAX_TILT_DEG * Math.PI / 180)) * 180 / Math.PI).toFixed(2);
-const distanceOf = deg => Math.round(100 * Math.tan(Math.min(MAX_TILT_DEG, deg) * Math.PI / 180) / Math.tan(MAX_TILT_DEG * Math.PI / 180));
+// The lamp's angle is fixed at the default (19°): the pixels' shadows keep one length, set by
+// the fixed rear glass. The frame's shadow is set with Frame inset instead (v0.55.0).
+const SOURCE_MIN_DEG = .5, SOURCE_MAX_DEG = 30;   // Size: the sun, to a large lamp close by. Wider is the room light.
 
 /** Size (0-100) to the light's width (degrees across), on a log scale. */
 const sourceOf = v => +(SOURCE_MIN_DEG * (SOURCE_MAX_DEG / SOURCE_MIN_DEG) ** (v / 100)).toPrecision(3);
@@ -169,12 +165,11 @@ export function createControls(el, currentRenderer) {
    currentRenderer().setLighting(lightingFor(def, profile, next));
    castShadow(settings.lighting);
   };
-  // Art-directed shadows on even lighting (v0.52.0), with the lights laid out as a 3D program
-  // has them (v0.53.0). The lamp lights the screen evenly (lighting.even) and its direction,
-  // tilt and size are set for the shadows they cast; every shadow (the reflector's and the
-  // frame's) still comes from that one lamp ray through the real glass. The room light fills
-  // every shadow evenly; it has no shape of its own, so its only control is its brightness.
-  const geometry = profile?.sources?.geometry;
+  // The lights as a 3D program has them (v0.53.0). The lamp lights the screen evenly
+  // (lighting.even) from a fixed angle, so the pixels' shadows keep the one length the fixed
+  // rear glass gives them; its direction and size are set here, and the frame's shadow with
+  // Frame inset (v0.55.0). Soft shadows come from the lamp's disc (v0.54.0). The room light
+  // fills every shadow evenly; it has no shape of its own, so its only control is its brightness.
   const reflective = !def.roomLight(profile);
   const pct = v => Math.round(100 * v);
   el.lighting.replaceChildren(
@@ -184,15 +179,15 @@ export function createControls(el, currentRenderer) {
    // Shadow direction: where the shadows fall; the lamp sits on the opposite side.
    slider({label: 'Shadow direction', min: 0, max: 355, step: 5, value: shadowDirOf(settings.lighting.azimuthDeg),
     format: showDirection, onInput: v => setLight({azimuthDeg: azimuthOf(v)})}),
-   // Shadow depth: how far the shadows reach. Set as the lamp's tilt (even in shadow length
-   // across a gap); shown, where the panel has one, as the reflector shadow's offset.
-   slider({label: 'Shadow depth', min: 0, max: 100, step: 1, value: distanceOf(settings.lighting.angleDeg),
-    format: v => geometry ? refractionOffsetMm(geometry, tiltOf(v)).toFixed(2) + ' mm' : String(v),
-    onInput: v => setLight({angleDeg: tiltOf(v)})}),
    // Shadow softness: the lamp's size, from a point (hard edges) to a broad source (soft edges).
    // The only softness control, as in a 3D program (a sun's angle, an area light's size).
    slider({label: 'Shadow softness', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
     format: String, ends: ['hard', 'soft'], onInput: v => setLight({sourceDeg: sourceOf(v)})}),
+   // Frame inset: how far the image sits below the black frame. A deeper inset lengthens the
+   // frame's shadow and darkens the room light near the frame; the pixels' shadows stay put.
+   ...!def.frameInset ? [] : [(() => { const r = def.frameInset(profile); return slider({label: 'Frame inset', min: r.min, max: r.max, step: .1,
+    value: settings.insetMm ?? r.initial, format: v => v.toFixed(1) + ' mm',
+    onInput: v => { settings.insetMm = v; currentRenderer().setInset(v); }}); })()],
    // Room light: the lamp's light off the walls and ceiling, from everywhere at once (a world
    // or skydome light). It lifts every shadow; it never goes out, so no shadow is ever black.
    ...!reflective ? [] : [slider({label: 'Room light', min: ROOM[0], max: ROOM[1], step: 5, value: pct(roomOf(settings.lighting)),

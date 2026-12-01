@@ -15,6 +15,7 @@ import * as crt from '../screens/crt/index.js';
  * @property {boolean} [scene]                       content as shapes in drive levels (renderer.setScene), not a picture
  * @property {boolean} [cells]                       the Info tab shows the original panel's cells (screens/dmg-01-cells/)
  * @property {boolean} [conditionSwitch]             a lens condition switch (renderer.setCondition: in the box / used)
+ * @property {(profile: Object) => {min:number, max:number, initial:number}} [frameInset]  the frame's height above the LCD (renderer.setInset)
  * @property {boolean} [shadowSwitch]                the reflector-shadow inspection switch (renderer.setShadow)
  * @property {boolean} [powerSwitch]                 the LCD power switch (renderer.setPower)
  * @property {(renderer:Object) => void} prepare        reset settings that only some profiles change

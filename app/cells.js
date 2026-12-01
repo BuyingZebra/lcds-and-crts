@@ -20,6 +20,7 @@ export function applyDefaults(renderer, profile) {
  renderer.setLighting(room.lighting);
  renderer.setTemperature(Math.min(hi, Math.max(lo, room.celsius)));
  renderer.setShadow(room.shadow);
+ renderer.setInset?.(room.insetMm);
  renderer.setPower(room.power);
  renderer.setCondition(room.used ? 'used' : 'box');
  renderer.setContrast(knobs.contrast ?? profile.contrast.value);

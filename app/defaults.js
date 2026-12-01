@@ -26,6 +26,9 @@ export const DEFAULTS = freeze({
   lighting: {angleDeg: 19, azimuthDeg: 315, sourceDeg: 15, diffuse: .35, exposure: 1, even: true},
   /** panel temperature (°C), on screens where it matters */
   celsius: 25,
+  /** the frame's height above the LCD (mm), on screens that offer Frame inset: the lens gap, 1.0 mm
+   * (assumed; the DMG's is unpublished). Sets the frame's shadow only. */
+  insetMm: 1,
   /** reflector shadow, on screens that offer the inspection switch; off is not physical */
   shadow: true,
   /** the lens's condition, on screens that offer it: false = in the box, true = used (scratches) */

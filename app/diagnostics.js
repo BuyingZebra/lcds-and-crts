@@ -103,7 +103,7 @@ export function formatReport({appVersion, captured, userAgent, viewport, gpu, sc
   'Settings: lamp tilted ' + v(settings?.lighting?.angleDeg, '°', 1) + ' from ' + v(settings?.lighting?.azimuthDeg, '°', 0)
    + ', ' + v(settings?.lighting?.sourceDeg, '° wide', 1) + ' / lamp ' + v(100 * (settings?.lighting?.exposure ?? 1) * (1 - (settings?.lighting?.diffuse ?? 0)), '%', 0)
    + (settings?.lighting?.even ? ' / even lighting (art-directed shadows)' : ' / lamp dims with tilt') + ' / room light ' + v(100 * (settings?.lighting?.exposure ?? 1) * (settings?.lighting?.diffuse ?? 0), '%', 0)
-   + ' / reflector shadow ' + (settings?.shadow === false ? 'off (inspection)' : 'on') + ' / LCD ' + (settings?.power === false ? 'off' : 'on') + ' / temperature ' + v(settings?.celsius, ' °C', 0)
+   + ' / frame inset ' + v(settings?.insetMm, ' mm', 1) + ' / reflector shadow ' + (settings?.shadow === false ? 'off (inspection)' : 'on') + ' / LCD ' + (settings?.power === false ? 'off' : 'on') + ' / temperature ' + v(settings?.celsius, ' °C', 0)
    + ' / device ' + (Object.entries(settings?.knobs ?? {}).map(([k, x]) => k + ' ' + v(x, '', 2)).join(', ') || 'none'),
   'Shapes (vector input, last frame): ' + (renderer?.vector ? v(renderer.vector.shapes) + ' shapes / ' + v(renderer.vector.stencilled)
    + ' through the stencil / ' + v(renderer.vector.triangles) + ' triangles' : 'n/a'),
