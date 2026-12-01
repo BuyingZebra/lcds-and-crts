@@ -25,7 +25,7 @@ async function loadCards() {
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.56.0';
+export const APP_VERSION = '0.56.1';
 
 const $ = id => document.getElementById(id);
 const store = {

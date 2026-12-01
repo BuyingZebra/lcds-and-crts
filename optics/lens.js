@@ -20,7 +20,7 @@
 
 import {createGPU, createSurface} from '../gpu/webgl.js';
 import {FRESNEL, TO_SRGB} from '../gpu/glsl.js';
-import {directionVector, glareSigma, glareNorm, glareShown} from './room.js';
+import {directionVector, glareSigma, glareNorm, glareShown, lampShare, diffuseShare} from './room.js';
 import {SCRATCH_GLSL, lensScratches, uploadScratches, MAX_PER_CELL} from './scratches.js';
 
 const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
@@ -148,7 +148,7 @@ export function createPowerLight(profile, initiallyOn = true) {
 const FRAME_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform vec2 uSize,uPrintMm;uniform vec4 uWindow;uniform vec3 uLed;
-uniform vec4 uCorners;uniform float uBevel;uniform float uPxPerMm,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1,uLedDepth;
+uniform vec4 uCorners;uniform float uBevel,uRoom;uniform float uPxPerMm,uInk,uExposure,uGlareSigma,uGlareNorm,uFront,uLed1,uLedDepth;
 uniform vec3 uEye,uLight;
 out vec4 o;
 ${FRESNEL}
@@ -208,7 +208,7 @@ void main(){
    // The dome and the dark hole around it, blended across the dome's edge over a pixel
    // (a hard test here aliased: every other edge on the page is smoothed).
    float dome=clamp((Rd-rd)/pix+0.5,0.0,1.0);
-   vec3 col=vec3(0.012,0.010,0.010)+uLed1*vec3(1.0,0.06,0.02)*0.08;
+   vec3 col=vec3(0.012,0.010,0.010)*uRoom+uLed1*vec3(1.0,0.06,0.02)*0.08;
    if(dome>0.0){
     vec3 cd;
     // A low dome (cap height 0.55 of its radius): its surface normal.
@@ -220,7 +220,8 @@ void main(){
     vec2 toward=at+uLedDepth*uLight.xy/max(uLight.z,0.2);
     float lit=clamp((R-length(toward))/(0.25*R)+0.5,0.0,1.0);
     vec3 plastic=vec3(0.16,0.018,0.012);                  // red diffused epoxy, unlit
-    cd=plastic*(0.25+0.75*max(dot(n,uLight),0.0)*lit);
+    // The room's light on the dome follows the room (uRoom); the chip's own glow does not.
+    cd=plastic*(0.25+0.75*max(dot(n,uLight),0.0)*lit)*uRoom;
     // The glow from the chip inside: brightest at the centre, through the diffused dome.
     float core=max(0.0,1.0-rd/Rd);
     cd+=uLed1*vec3(1.0,0.06,0.02)*(0.30+0.85*core*core);
@@ -228,7 +229,7 @@ void main(){
     // The lamp mirrored in the dome's glossy surface.
     vec3 hv=normalize(uLight+v);
     float a=acos(clamp(dot(n,hv),-1.0,1.0));
-    cd+=vec3(0.9)*fresnelN(max(dot(n,v),0.0),1.5)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm*0.25*lit;
+    cd+=vec3(0.9)*fresnelN(max(dot(n,v),0.0),1.5)*exp(-a*a/(2.0*uGlareSigma*uGlareSigma))*uGlareNorm*0.25*lit*uRoom;
     col=mix(col,cd,dome);
    }
    r=mix(r,col,hole);
@@ -286,6 +287,8 @@ export function createLensFrame(canvas, profile, activeMm, style = 'screen') {
    // The print is presentation, not the subject: it keeps one exposure whatever the room's
    // brightness (owner, v0.56.0). Only the screen answers Lamp brightness and Room light.
    gl.uniform1f(p.u('uExposure'), 1);
+   // The power light is part of the device: the room's light on its dome follows the room.
+   gl.uniform1f(p.u('uRoom'), (lighting.exposure ?? 1) * (lampShare(lighting) + diffuseShare(lighting)));
    gl.uniform1f(p.u('uFront'), n);
    const [cx, cy] = windowCentre(g), e = directionVector(viewing.polarDeg, viewing.azimuthDeg), D = viewing.distanceMm;
    gl.uniform3f(p.u('uEye'), cx + e[0] * D, cy + e[1] * D, e[2] * D);
