@@ -113,6 +113,8 @@ describe('Defaults',async()=>{
  });
  test('the owner\'s room: a 15° lamp 19° from the top left, 35% diffuse bounces, 25 °C, lens in the box',()=>{
   assert.deepEqual({...DEFAULTS.room.lighting},{angleDeg:19,azimuthDeg:315,sourceDeg:15,diffuse:.35,exposure:1,even:true});
+  // Lamp 65% plus room light 35%: the measured colours; the room light keeps above its 10% floor (no black shadows).
+  const l=DEFAULTS.room.lighting;assert.ok(Math.abs(l.exposure*(1-l.diffuse)-.65)<1e-12&&l.exposure*l.diffuse>=.1);
   assert.equal(DEFAULTS.room.celsius,25);assert.equal(DEFAULTS.room.used,false);
   assert.equal(DEFAULTS.room.shadow,true);assert.equal(DEFAULTS.room.power,true);
  });

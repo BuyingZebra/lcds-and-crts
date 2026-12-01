@@ -39,8 +39,9 @@ export const panel = Object.freeze({
  conditionSwitch: true,           // the lens: in the box, or used (scratches)
  powerSwitch: true,               // the power switch: the LCD loses its drive and the power light goes out
  lightNote: 'Light at an angle crosses the crystal at one point on the way in and another on the way out, so each shape casts a shadow away from the light. '
-  + 'The frame casts a shadow across the gap under the lens the same way. Direction, depth and softness are set for the look you want, '
-  + 'but every shadow still comes from one lamp through the real glass, so they fall together and soften as they lengthen. '
+  + 'The frame casts a shadow across the gap under the lens the same way. Two lights, as in a 3D program: the lamp casts the shadows '
+  + '(its direction, depth and softness are set for the look you want, but every shadow still comes from it through the real glass), '
+  + 'and the room light fills them from everywhere at once, so no shadow is ever black. '
   + 'The lighting stays even: a real slanted lamp would also dim the screen (an artistic choice, not physics).',
 
 
@@ -102,7 +103,8 @@ export const panel = Object.freeze({
    ['Printed frame', 'shades the edges facing the light across the ' + renderer.bezelLipMm + ' mm gap; front glass ' + G.glass_mm + ' mm, the thickest common small-STN glass (0.4–1.1 mm; DMG value not published)'],
    ['Room light (physics, two values assumed, one artistic choice)', 'a lamp plus its diffuse bounces off the room, from every direction at once. '
     + 'The lamp casts the shadows; its direction, tilt and size are set for the shadows they cast (art-directed), and it lights the screen evenly at '
-    + Math.round(100 * (renderer.lighting.exposure ?? 1)) + '% brightness'
+    + Math.round(100 * (renderer.lighting.exposure ?? 1) * (1 - (renderer.lighting.diffuse ?? 0))) + '%, the room light at '
+    + Math.round(100 * (renderer.lighting.exposure ?? 1) * (renderer.lighting.diffuse ?? 0)) + '% (never below 10%, assumed: no real room is black)'
     + (renderer.lighting.even ? ' (artistic: a real lamp dims with its tilt by the cosine law, ' + Math.round(100 * Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) + '% at this tilt)' : ', dimmed with its tilt (cosine law)')
     + '. The bounces light the inside of every shadow, and the frame hides part of their sky near its edge '
     + '(exact form factor through the window: half at the edge, a quarter in a corner). Assumed: the bounces\' share (default 35%, a room lit by one lamp is typically 30–50%), '

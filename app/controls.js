@@ -131,8 +131,15 @@ const shadowDirOf = azimuthDeg => Math.round((azimuthDeg + 180) % 360);
 const ARROWS = ['↑', '↗', '→', '↘', '↓', '↙', '←', '↖'];
 const showDirection = deg => ARROWS[Math.round(deg / 45) % 8] + ' ' + deg + '°';
 
-/** Brightness (%) of the room light: the exposure, 100% = the measured colours. */
-const BRIGHTNESS = [25, 200];
+/** The two lights, as a 3D program has them: the lamp (a sun or distant light: brightness,
+ * direction, tilt, size) and the room light (a world or skydome light: brightness only).
+ * Each brightness is a percentage of the light that shows the measured colours; together
+ * they are lighting.exposure, and the room light's part of it is lighting.diffuse. */
+const LAMP = [0, 200], ROOM = [10, 100];
+/** The room light never goes below 10%: no real room is black, so no shadow is either (assumed floor). */
+const lampOf = l => (l.exposure ?? 1) * (1 - (l.diffuse ?? 0));
+const roomOf = l => (l.exposure ?? 1) * (l.diffuse ?? 0);
+const mix = (lamp, room) => ({exposure: lamp + room, diffuse: room / (lamp + room)});
 
 /** An on/off switch: its state, its label for that state, and what a click does. */
 function toggle(get, text, flip) {
@@ -162,16 +169,18 @@ export function createControls(el, currentRenderer) {
    currentRenderer().setLighting(lightingFor(def, profile, next));
    castShadow(settings.lighting);
   };
-  // Art-directed shadows on even lighting (v0.52.0): the lamp lights the screen evenly
-  // (lighting.even), and its direction, tilt and size are set for the shadows they cast.
-  // Every shadow (the reflector's and the frame's) still comes from that one lamp ray
-  // through the real glass, so they fall the same way and soften as they lengthen.
+  // Art-directed shadows on even lighting (v0.52.0), with the lights laid out as a 3D program
+  // has them (v0.53.0). The lamp lights the screen evenly (lighting.even) and its direction,
+  // tilt and size are set for the shadows they cast; every shadow (the reflector's and the
+  // frame's) still comes from that one lamp ray through the real glass. The room light fills
+  // every shadow evenly; it has no shape of its own, so its only control is its brightness.
   const geometry = profile?.sources?.geometry;
   const reflective = !def.roomLight(profile);
+  const pct = v => Math.round(100 * v);
   el.lighting.replaceChildren(
-   // Brightness: the light's strength, on a reflective screen. 100% shows the measured colours.
-   ...!reflective ? [] : [slider({label: 'Brightness', min: BRIGHTNESS[0], max: BRIGHTNESS[1], step: 5, value: Math.round(100 * (settings.lighting.exposure ?? 1)),
-    format: v => v + '%', onInput: v => setLight({exposure: v / 100})})],
+   // Lamp brightness: on a reflective screen. With the room light, 100% in all shows the measured colours.
+   ...!reflective ? [] : [slider({label: 'Lamp brightness', min: LAMP[0], max: LAMP[1], step: 5, value: pct(lampOf(settings.lighting)),
+    format: v => v + '%', onInput: v => setLight(mix(v / 100, roomOf(settings.lighting)))})],
    // Shadow direction: where the shadows fall; the lamp sits on the opposite side.
    slider({label: 'Shadow direction', min: 0, max: 355, step: 5, value: shadowDirOf(settings.lighting.azimuthDeg),
     format: showDirection, onInput: v => setLight({azimuthDeg: azimuthOf(v)})}),
@@ -181,12 +190,13 @@ export function createControls(el, currentRenderer) {
     format: v => geometry ? refractionOffsetMm(geometry, tiltOf(v)).toFixed(2) + ' mm' : String(v),
     onInput: v => setLight({angleDeg: tiltOf(v)})}),
    // Shadow softness: the lamp's size, from a point (hard edges) to a broad source (soft edges).
+   // The only softness control, as in a 3D program (a sun's angle, an area light's size).
    slider({label: 'Shadow softness', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
     format: String, ends: ['hard', 'soft'], onInput: v => setLight({sourceDeg: sourceOf(v)})}),
-   // Diffuse bounces: the lamp's light off the walls and ceiling, from everywhere at once.
-   // It lights the inside of every shadow; 0 is a lamp in a black room.
-   slider({label: 'Diffuse bounces', min: 0, max: 100, step: 1, value: Math.round(100 * (settings.lighting.diffuse ?? 0)),
-    format: v => v + '%', onInput: v => setLight({diffuse: v / 100})}));
+   // Room light: the lamp's light off the walls and ceiling, from everywhere at once (a world
+   // or skydome light). It lifts every shadow; it never goes out, so no shadow is ever black.
+   ...!reflective ? [] : [slider({label: 'Room light', min: ROOM[0], max: ROOM[1], step: 5, value: pct(roomOf(settings.lighting)),
+    format: v => v + '%', onInput: v => setLight(mix(lampOf(settings.lighting), v / 100))})]);
 
   // ---- On the device
   el.device.replaceChildren(...def.device(profile).map(control => slider({

@@ -19,7 +19,7 @@ The DMG-01 LCD screen's Info tab also runs **the original panel**: the same DMG-
 
 - **Accuracy over invention.** Where a choice is between what looks logical and what is accurate to the hardware of its time, the hardware wins, decided by evidence (data, physics, photos and videos of real units).
 - **Content is designed beforehand** in the screen's own values. The screen takes it as given: no interpretation, rounding or redrawing. Anything outside the screen's values is refused with a message.
-- **Only the device's real controls** change the picture (the DMG-01's contrast wheel and power switch; the 5151's brightness and contrast knobs). The room (brightness, shadow direction, depth and softness, diffuse bounces, temperature) is under *Surroundings*.
+- **Only the device's real controls** change the picture (the DMG-01's contrast wheel and power switch; the 5151's brightness and contrast knobs). The room (lamp brightness, shadow direction, depth and softness, room light, temperature) is under *Surroundings*.
 - **Clean at any zoom**, including pinch zoom.
 
 ## Content
@@ -55,7 +55,7 @@ The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-di
 - Lens condition *Used*: seeded cleaning swirls, pocket and careless-use scratches, digs, micro-scratches and a scuff, sized from published measurements of scratched clear plastics; counts and lengths assumed (matched to a photo of a used Game Boy Pocket lens).
 - LCD power: relaxation to the unpowered colour with time constants from the source's clearing and darkening times.
 
-**Art-directed shadows on even lighting (an artistic choice, v0.52.0).** The room light's controls are set for the shadows they cast: *Shadow direction* (where they fall; the lamp sits opposite), *Shadow depth* (shown as the reflector shadow's offset, 0–1.07 mm; set as the lamp's tilt, 0–75°) and *Shadow softness* (the lamp's size). *Brightness* scales the light (100 % = the measured colours) on the reflective screens. The lighting stays even: a real slanted lamp would also dim the screen by the cosine law (95 % at the default 19°, 26 % at 75°); here it does not (`lighting.even`, `optics/room.js slantLight`). Everything else stays physical: every shadow, the reflector's and the frame's, comes from the one lamp ray through the real glass, so they fall the same way, only ever darken, and soften as they lengthen. With `even` off the cosine law returns.
+**Art-directed shadows on even lighting (an artistic choice, v0.52.0).** The room light's controls are set for the shadows they cast: *Shadow direction* (where they fall; the lamp sits opposite), *Shadow depth* (shown as the reflector shadow's offset, 0–1.07 mm; set as the lamp's tilt, 0–75°) and *Shadow softness* (the lamp's size). The lights are laid out as in a 3D program (v0.53.0): the lamp (a sun or distant light) has *Lamp brightness* and the three shadow controls, and the *Room light* (its bounces off walls and ceiling: a world or skydome light) has a brightness only, because it has no shape; so *Shadow softness* is the only softness control. Lamp 65 % plus room light 35 % shows the measured colours. The room light never goes below 10 % (assumed: no real room is black, so no shadow is either; no measured minimum was found). Both appear on the reflective screens only; the CRT makes its own light. The lighting stays even: a real slanted lamp would also dim the screen by the cosine law (95 % at the default 19°, 26 % at 75°); here it does not (`lighting.even`, `optics/room.js slantLight`). Everything else stays physical: every shadow, the reflector's and the frame's, comes from the one lamp ray through the real glass, so they fall the same way, only ever darken, and soften as they lengthen. With `even` off the cosine law returns.
 
 **Lens print and power light.** Both DMG-01 screens sit under a printed lens (`optics/lens.js`, `app/lens-mount.js`), drawn on a canvas of its own over the screen's, as the print lies over the LCD. The print is fitted around whichever panel it frames: the vector screen's own 48 × 92 mm panel, and the real 47 × 43 mm dots on the cell screen.
 
@@ -122,7 +122,7 @@ It has no controls. It runs under `app/defaults.js`, never under a visitor's set
 
 ## Defaults
 
-`app/defaults.js` is the one place every setting starts from: the room (light 19° from straight on, from 315° so shadows fall down-right, a 15° lamp, 100 % brightness, even lighting, 25 °C, reflector shadow on, lens in the box, LCD on) and each device's knob positions. *Reset settings* returns to it. A test checks that every default lies within its control's range and that the cell screen follows these values.
+`app/defaults.js` is the one place every setting starts from: the room (light 19° from straight on, from 315° so shadows fall down-right, a 15° lamp, lamp 65 % plus room light 35 %, even lighting, 25 °C, reflector shadow on, lens in the box, LCD on) and each device's knob positions. *Reset settings* returns to it. A test checks that every default lies within its control's range and that the cell screen follows these values.
 
 ## Code layout
 
