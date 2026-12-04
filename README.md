@@ -160,3 +160,6 @@ v0.58.5: corrected intro ground contact to native row 120 (row 31 of the level),
 
 
 v0.58.6: contained fixed-camera scene with two terrain steps, five blocks, three rotating coins, and a Koopa patrol above Mario. No jumping; native horizontal motion only. Blocks, coins and enemy reconstructed from supplied gameplay screenshots, not verified ROM extractions. Optical renderer unchanged.
+
+
+v0.58.7: replaces all hand-drawn graphics with original shared graphics banks from [patricksmill/marioland2](https://github.com/patricksmill/marioland2), exact player pointer-table mappings, Koopa mapping records and HUD template. Fixed scene layout preserved. Mario uses grounded walking caps, friction, native displacement and four-frame pose cadence. Koopa patrol is scripted using edge-walker cadence; background coins are static original metatiles, not invented rotation. No optical changes.

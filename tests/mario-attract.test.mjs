@@ -11,5 +11,5 @@ test('fixed scene, no jumps, independent enemy patrol',()=>{
  assert.equal(marioState(0).x,43);assert.equal(marioState(MARIO_PERIOD-1).x,43);assert.equal(marioState(0).pose,0);
  assert.ok(marioState(120).x>43);assert.notEqual(marioState(0).enemyX,marioState(40).enemyX);
  for(let i=0;i<MARIO_PERIOD;i++){const s=marioState(i);assert.equal(s.y,120);assert.equal(s.ground,true);assert.equal(s.cam,32);assert.ok(s.x>=43&&s.x<=106);assert.ok(s.enemyX>=80&&s.enemyX<=120);}
- assert.deepEqual(marioPoseBottoms(),[19,19,19,19,18]);assert.equal(marioLevelStrip().length,200);
+ assert.deepEqual(marioPoseBottoms(),[19,19,19,19,19,19,19,19]);assert.equal(marioLevelStrip().length,200);
 });

@@ -66,3 +66,6 @@ v0.58.5: Super Mario standing OAM from sml2-rs frame-zero regression fixture; re
 
 
 v0.58.6: contained Mario scene, no jumping, two-step terrain boundary, block-row enemy patrol and rotating coins. Keep fixed camera and physical renderer unchanged; screenshot-derived props are approximations pending original shared tile assets.
+
+
+v0.58.7: original assets only in Mario scene; shared VRAM bank copies and exact original player mappings now recovered. Static BG coins, original HUD. Preserve layout and physical renderer; do not reintroduce reconstructed art.
