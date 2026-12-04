@@ -34,7 +34,7 @@ export function createInfo(el) {
    + (g.pitchMm[0] * 1000).toFixed(0) + ' × ' + (g.pitchMm[1] * 1000).toFixed(0) + ' µm apart, each an aperture '
    + Math.round(g.fill * 100) + '% of the pitch across (derived from an idealised drawing), with unpowered gaps between them. '
    + 'Same crystal, colours, response and optics as the screen above, under the default settings; no controls. '
-   + 'A scripted Super Mario Land 2 attract loop drives the cells with original tiles and movement tables; the level and HUD are reconstructed.';
+   + 'A scripted Super Mario Land 2 attract loop drives the cells using original introductory-level tile placement, graphics and movement tables. The HUD and movement sequence are reconstructed.';
   if (open) cellView.start();
  }
 

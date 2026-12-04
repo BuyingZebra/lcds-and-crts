@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {marioLevels, marioState, MARIO_PERIOD} from '../content/mario-attract.js';
+import {marioLevels, marioState, MARIO_PERIOD, marioLevelStrip} from '../content/mario-attract.js';
 test('native four-level deterministic attract frames',()=>{
  const a=marioLevels(0), b=marioLevels(120);
  assert.equal(a.length,160*144);
@@ -11,4 +11,11 @@ test('native four-level deterministic attract frames',()=>{
  for(let i=0;i<MARIO_PERIOD;i+=17){const f=marioLevels(i);assert.equal(f.length,23040);assert.ok(f.every(n=>n<=3));}
  assert.ok(marioState(250).x>marioState(0).x);
  assert.ok(Array.from({length:MARIO_PERIOD},(_,i)=>marioState(i).y).some(y=>y<100));
+});
+
+test('original intro map crop retains source metatile ordering',()=>{
+ const m=marioLevelStrip();
+ assert.equal(m.length,200);
+ assert.deepEqual([...m.slice(0,8)],[96,117,118,96,96,96,108,97]);
+ assert.deepEqual([...m.slice(140,148)],[122,109,122,109,122,122,122,122]);
 });
