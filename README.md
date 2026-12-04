@@ -175,3 +175,6 @@ v0.58.10: continuous ground interior and original inside-corner tiles; raised gr
 
 
 v0.58.11: relocate an intact original six-metatile-row small tree between the blocks and pipe, replacing the full bush group. Correct Piranha Plant timing: the ROM $5802B dispatcher updates nonzero actor state on alternating refreshes; the $812E counter $FFF0 advances every other refresh and $5B51A toggles its sprite on every fourth counter step. Native 32-update rise/retract and 24-update rest are retained, now 64/64/48 display refreshes. Waiting-state proximity remains per-refresh. No LCD physics changes.
+
+
+v0.58.12: original hanging GOAL sign and chain metatiles $58/$59/$5A/$5B from intro level 01 columns 251–252, rows 23–27. Preserve original height (sign visible y64–71), relocate to world x224–255 between the small tree and pipe. Use an alternate original right scenery crop (columns 50–60) with clear shade-0 sky for the intact sign tiles. Static decoration, no goal interaction. Camera, movement and physical renderer unchanged.

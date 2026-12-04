@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {marioLevels, marioState, MARIO_PERIOD, marioLevelStrip, marioPoseBottoms, marioCoinSlots, marioGeometry} from '../content/mario-attract.js';
+import {marioLevels, marioState, MARIO_PERIOD, marioLevelStrip, marioPoseBottoms, marioCoinSlots, marioGeometry, marioGoalStrip} from '../content/mario-attract.js';
 test('native four-level deterministic attract frames',()=>{
  const a=marioLevels(0),b=marioLevels(120);
  assert.equal(a.length,160*144);assert.deepEqual([...new Set(a)].sort(),[0,1,2,3]);assert.notDeepEqual(a,b);
@@ -44,4 +44,11 @@ test('plant uses original alternating object dispatcher and half-rate animation 
  assert.equal(s[64].plantRise,32);assert.equal(s[128].plantRise,0);assert.equal(s[128].plantState,3);assert.equal(s[176].plantState,0);
  for(let i=1;i<s.length;i++){if(i&1)assert.equal(s[i].plantRise,s[i-1].plantRise);if(s[i].plantPose!==s[i-1].plantPose)assert.equal(i%8,0);}
  const g=marioGeometry();assert.equal(g.treeX,192);assert.equal(g.treeTop,24);
+});
+
+test('original suspended GOAL metatiles retain their source arrangement and placement',()=>{
+ const g=marioGeometry();assert.deepEqual([...marioGoalStrip()],[0x58,0x59,0x58,0x59,0x58,0x59,0x58,0x59,0x5a,0x5b]);
+ assert.equal(g.goalX,224);assert.equal(g.goalY,64);assert.equal(g.goalWidth,32);assert.equal(g.goalHeight,8);assert.ok(g.goalX>=g.treeX+32);assert.ok(g.goalX+g.goalWidth<g.pipeX);
+ const s=marioState(390),f=marioLevels(390),x=g.goalX-s.cam;assert.ok(x>=0&&x+32<=160);
+ for(let y=g.goalY;y<g.goalY+8;y++)assert.ok(f.slice(y*160+x,y*160+x+32).some(v=>v===3));
 });

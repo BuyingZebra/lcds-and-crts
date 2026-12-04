@@ -81,3 +81,6 @@ v0.58.10: terrain joins and pipe abutment, source-map block spacing 48 px above 
 
 
 v0.58.11: source-derived small-tree group at world x192; complete original bush group removed. Piranha active-state dispatcher gate and half-rate object counter restored; 64/64/48 display refreshes for 32/32/24 actor updates. Preserve plant art, camera and physical panel.
+
+
+v0.58.12: original GOAL sign and twin chains placed intact at world x224, sign y64. Source intro map columns 251–252 rows 23–27. Right crop columns 50–60 provides native blank background; keep tree, pipe, plant timing and renderer unchanged.
