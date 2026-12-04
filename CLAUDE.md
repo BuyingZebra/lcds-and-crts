@@ -78,3 +78,6 @@ v0.58.9: world-space scene with 384 px original intro crop, pipe at x272, raised
 
 
 v0.58.10: terrain joins and pipe abutment, source-map block spacing 48 px above local floor, centered coins, alternate original sky/trees, Piranha Plant source-derived cycle. Preserve all native tile pixels and renderer.
+
+
+v0.58.11: source-derived small-tree group at world x192; complete original bush group removed. Piranha active-state dispatcher gate and half-rate object counter restored; 64/64/48 display refreshes for 32/32/24 actor updates. Preserve plant art, camera and physical panel.

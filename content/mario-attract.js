@@ -1,4 +1,4 @@
-/* SML2 educational scrolling showcase, v0.58.10.
+/* SML2 educational scrolling showcase, v0.58.11.
  * Original game graphics and maps: https://github.com/patricksmill/marioland2
  * and https://github.com/froggestspirit/marioland2. Custom scene composition.
  * Block clearance from intro map rows 28/31: 48px top-to-floor, 32px free.
@@ -35,6 +35,17 @@ function buildDemo(data,decode){
  for(let row=0;row<8;row++)for(let col=0;col<11;col++){
   const id=data.rightStrip[row*11+col];
   composed[row*COLS+13+col]=id>=0x60?id:(row===7?0x7a:0x60);
+ }
+ // Relocate the original six-row small tree group (source cols 3..4,
+ // rows 25..30) to cols 12..13. Remove the complete bush group first.
+ for(let col=10;col<=12;col++){
+  if(composed[6*COLS+col]!==0x77+col-10)throw Error("Unexpected bush mapping");
+  composed[6*COLS+col]=0x60;
+ }
+ for(let row=2;row<=7;row++)for(let col=0;col<2;col++){
+  const i=row*COLS+12+col;
+  if(composed[i] !== (row===7?0x7a:0x60))throw Error("Tree background mismatch");
+  composed[i]=data.levelStrip[row*COLS+3+col];
  }
  for(let y=0;y<136;y++)for(let x=0;x<WORLD;x++){const wy=y+TOP,id=composed[((wy>>4)-23)*COLS+(x>>4)];world[y*WORLD+x]=sourcePixel(id,x&15,wy&15);}
  function terrain(id,x,y){for(let yy=0;yy<16;yy++)for(let xx=0;xx<16;xx++)if(x+xx>=0&&x+xx<WORLD&&y+yy>=0&&y+yy<136)world[(y+yy)*WORLD+x+xx]=sourcePixel(id,xx,yy);}
@@ -82,12 +93,18 @@ function buildDemo(data,decode){
   const e=tick%160,enemyX=112+Math.floor((e<80?e:160-e)/2);
   const pose=(dir<0?4:0)+(vel===128?0:1+(walk>>2));
   // Normal upward Piranha Plant, anim $0C, ROM $584E0..$58537.
-  // 32 one-pixel rising steps, 32 retracting steps, 24 ticks resting.
-  // Waiting checks the original wrapped horizontal proximity (<24).
+  // ROM $5802B dispatcher: nonzero actor state runs only on its slot's
+  // alternating phase. $FFF0 increments every other refresh ($812E);
+  // $5B51A tests its two low bits. Choose one slot parity for this demo.
+  // Waiting (state 0) runs each refresh; 32 active updates each way and
+  // 24 active rest updates, i.e. 64/64/48 LCD refreshes.
+  const objectPhase=tick&1,objectClock=Math.floor(tick/2);
   if(plantState===0){if(Math.abs(signed((x-(PIPE+16))&255))>=24)plantState=1;}
-  else if(plantState===1){if((tick&3)===0)plantPose^=1;if(++plantRise===32)plantState=2;}
-  else if(plantState===2){if((tick&3)===0)plantPose^=1;if(--plantRise===0){plantState=3;plantTimer=24;}}
-  else if(--plantTimer===0)plantState=0;
+  else if(objectPhase===0){
+   if(plantState===1){if((objectClock&3)===0)plantPose^=1;if(++plantRise===32)plantState=2;}
+   else if(plantState===2){if((objectClock&3)===0)plantPose^=1;if(--plantRise===0){plantState=3;plantTimer=24;}}
+   else if(--plantTimer===0)plantState=0;
+  }
   states.push({x,y:GROUND,dir,cam,ground:true,pose,tick,enemyX,enemyDir:e<80?1:-1,plantRise,plantPose,plantState});
  }
  function bottom(bytes,offset,pose){return Math.max(...pose.flatMap(([dy,dx,t,attr])=>Array.from({length:64},(_,i)=>pixel(bytes,t-offset,attr&32?7-i%8:i%8,attr&64?7-(i>>3):i>>3)?signed(dy)+(i>>3):-Infinity)));}
@@ -117,7 +134,7 @@ function buildDemo(data,decode){
   sprite(out,player,0,data.poses[s.pose],s.x-s.cam,s.y-1-bottoms[s.pose]);
   hud(out,s.tick);return out;
  }
- return {frame,states,period:PERIOD,bottoms,coinSlots,world,geometry:{pipeX:PIPE,pipeTop:PIPE_TOP,raisedX:PIPE+32,raisedY:RAISED,groundY:GROUND,blockY,rightBlockY:RAISED-BLOCK_RISE}};
+ return {frame,states,period:PERIOD,bottoms,coinSlots,world,geometry:{pipeX:PIPE,pipeTop:PIPE_TOP,raisedX:PIPE+32,raisedY:RAISED,groundY:GROUND,blockY,rightBlockY:RAISED-BLOCK_RISE,treeX:192,treeTop:24}};
 }
 const demo = buildDemo(DATA, s => Uint8Array.from(atob(s), c=>c.charCodeAt(0)));
 export const MARIO_PERIOD = demo.period;

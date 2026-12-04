@@ -38,3 +38,10 @@ test('pipe abutment, original block spacing, centered coins and plant motion',()
  const s=Array.from({length:MARIO_PERIOD},(_,i)=>marioState(i));assert.equal(Math.max(...s.map(v=>v.plantRise)),32);assert.ok(s.some(v=>v.cam>150&&v.plantRise===32));
  for(let i=1;i<s.length;i++){assert.ok(Math.abs(s[i].plantRise-s[i-1].plantRise)<=1);assert.ok(s[i].plantPose===0||s[i].plantPose===1);}
 });
+
+test('plant uses original alternating object dispatcher and half-rate animation counter',()=>{
+ const s=Array.from({length:MARIO_PERIOD},(_,i)=>marioState(i));
+ assert.equal(s[64].plantRise,32);assert.equal(s[128].plantRise,0);assert.equal(s[128].plantState,3);assert.equal(s[176].plantState,0);
+ for(let i=1;i<s.length;i++){if(i&1)assert.equal(s[i].plantRise,s[i-1].plantRise);if(s[i].plantPose!==s[i-1].plantPose)assert.equal(i%8,0);}
+ const g=marioGeometry();assert.equal(g.treeX,192);assert.equal(g.treeTop,24);
+});

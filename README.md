@@ -172,3 +172,6 @@ v0.58.9: extended the original intro map crop to 24 columns (384 native pixels),
 
 
 v0.58.10: continuous ground interior and original inside-corner tiles; raised ground abuts pipe. Original alternate intro scenery (columns 57–67) recomposed on right. Both block rows 48 px above local floor, centered native coin metatiles. Original Piranha Plant sprite pair ($42B0/$42C9), 32-tick rise and retraction, 24-tick rest, 4-tick pose toggle, proximity gate from $584E0. Custom scene clipping at pipe lip. LCD unchanged.
+
+
+v0.58.11: relocate an intact original six-metatile-row small tree between the blocks and pipe, replacing the full bush group. Correct Piranha Plant timing: the ROM $5802B dispatcher updates nonzero actor state on alternating refreshes; the $812E counter $FFF0 advances every other refresh and $5B51A toggles its sprite on every fourth counter step. Native 32-update rise/retract and 24-update rest are retained, now 64/64/48 display refreshes. Waiting-state proximity remains per-refresh. No LCD physics changes.
