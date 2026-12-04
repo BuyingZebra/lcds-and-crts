@@ -18,7 +18,7 @@ import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratch
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, MAX_POINTS} from './shaders.js';
 import {createVectorPainter} from '../../vector/draw.js';
 
-export const VERSION = '0.13.0';
+export const VERSION = '0.13.1';
 
 const MAX_STEPS_PER_FRAME = 8;     // DMG frames advanced in one display frame, at most
 const POINT_PITCH_MM = .025;       // points no further apart than this on the panel (40 per mm)
@@ -224,14 +224,21 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   const steps = Math.min(MAX_STEPS_PER_FRAME, Math.floor(phase));
   phase = Math.min(phase - steps, 1);
 
+  // A display frame with no whole DMG frame due (a screen faster than the panel's 59.73 Hz)
+  // leaves the panel's state as it was: the shapes are read only by the crystal update, and
+  // the light fields depend only on the state and the light, so both are skipped then.
+  const updating = steps > 0 || Boolean(init);
+
   // ---- 0. The shapes, at every point of every pixel
   gpu.section('shapes');
-  const k = pxPerMm * points, toPoints = m => [m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] * k, m[5] * k];
-  res.painter.draw(res.contentFb, [W * points, H * points], scene.map(item => ({...item, matrix: toPoints(item.matrix)})));
+  if (updating) {
+   const k = pxPerMm * points, toPoints = m => [m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] * k, m[5] * k];
+   res.painter.draw(res.contentFb, [W * points, H * points], scene.map(item => ({...item, matrix: toPoints(item.matrix)})));
+  }
 
   // ---- 1. Levels, moving states, and whole DMG frames of physics per level
   gpu.section('crystal');
-  if (steps > 0 || init) {
+  if (updating) {
    const from = res.sets[current], to = res.sets[1 - current], R = profile.retention;
    gpu.draw(res.update, to.fb, size, p => {
     gpu.bind(p, 0, 'uContent', res.content);
@@ -264,54 +271,59 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    init = 0;
   }
   const state = res.sets[current];
-
-  // ---- 2. First pass through the pixel, shaded by the bezel
-  gpu.section('first pass');
   const sky = diffuseGeometry(profile, frameHeightMm());
-  const entry = (target, diffuse) => gpu.draw(res.entry, target.fb, size, p => {
-   gpu.bind(p, 0, 'uMean', state.tex[2]);
-   const shift = bezelShiftMm(profile, lighting, frameHeightMm());
-   gl.uniform2f(p.u('uPanelMm'), W / pxPerMm, H / pxPerMm);
-   gl.uniform2f(p.u('uBezelShift'), shift.x, shift.y);
-   gl.uniform1f(p.u('uBezelSigma'), Math.max(1e-3, frameEdgeSigmaMm(profile, lighting, frameHeightMm())));
-   gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
-   gl.uniform1f(p.u('uHeightPx'), H);
-   gl.uniform1i(p.u('uDiffuse'), diffuse ? 1 : 0);
-   gl.uniform1i(p.u('uBare'), !diffuse && shadow ? 1 : 0);
-   gl.uniform1f(p.u('uViewH'), sky.heightMm);
-  });
-  entry(res.fields[0], false);
-  entry(res.fields[2], true);
-
-  // ---- 3. The lamp's disc and the diffuse bounces' spread (only with the shadow on)
-  gpu.section('shadow');
   const kernel = shadowKernel(profile, lighting);
-  if (shadow) {
-   // The diffuse bounces enter from every direction: an even spread all round.
-   const blur = (src, dst, dir, sigmaMm) => gpu.draw(res.blur, dst.fb, size, p => {
-    gpu.bind(p, 0, 'uSrc', src.tex);
-    gl.uniform2f(p.u('uDir'), dir[0], dir[1]);
-    gl.uniform2f(p.u('uSize'), W, H);
-    gl.uniform1f(p.u('uSigma'), sigmaMm * pxPerMm);
-   });
-   blur(res.fields[2], res.fields[1], [1, 0], sky.spreadMm);
-   blur(res.fields[1], res.fields[2], [0, 1], sky.spreadMm);
-   // The lamp: every direction on its disc casts its own sharp shadow through the glass and
-   // past the frame; their average is the soft shadow (solid core, fade at the edge).
-   const samples = lampSamples(profile, lighting, frameHeightMm(), pxPerMm, MAX_LAMP_SAMPLES);
-   const S = new Float32Array(4 * MAX_LAMP_SAMPLES), Wt = new Float32Array(MAX_LAMP_SAMPLES);
-   samples.forEach((s, i) => { S.set([s.entry.x * pxPerMm, -s.entry.y * pxPerMm, s.frame.x, s.frame.y], 4 * i); Wt[i] = s.weight; });
-   lampSampleCount = samples.length;
-   gpu.draw(res.penumbra, res.fields[1].fb, size, p => {
-    gpu.bind(p, 0, 'uSrc', res.fields[0].tex);
-    gl.uniform2f(p.u('uSize'), W, H);
+  // Everything the light fields (passes 2 and 3) depend on besides the state.
+  const key = [current, W, H, pxPerMm, frameHeightMm(), shadow, JSON.stringify(lighting)].join('|');
+  const fieldsValid = !updating && res.fieldsKey === key && res.fieldsProfile === profile;
+  res.fieldsKey = key; res.fieldsProfile = profile;
+  if (!fieldsValid) {
+   // ---- 2. First pass through the pixel, shaded by the bezel
+   gpu.section('first pass');
+   const entry = (target, diffuse) => gpu.draw(res.entry, target.fb, size, p => {
+    gpu.bind(p, 0, 'uMean', state.tex[2]);
+    const shift = bezelShiftMm(profile, lighting, frameHeightMm());
     gl.uniform2f(p.u('uPanelMm'), W / pxPerMm, H / pxPerMm);
+    gl.uniform2f(p.u('uBezelShift'), shift.x, shift.y);
+    gl.uniform1f(p.u('uBezelSigma'), Math.max(1e-3, frameEdgeSigmaMm(profile, lighting, frameHeightMm())));
     gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
     gl.uniform1f(p.u('uHeightPx'), H);
-    gl.uniform1i(p.u('uN'), samples.length);
-    gl.uniform4fv(p.u('uS'), S);
-    gl.uniform1fv(p.u('uW'), Wt);
+    gl.uniform1i(p.u('uDiffuse'), diffuse ? 1 : 0);
+    gl.uniform1i(p.u('uBare'), !diffuse && shadow ? 1 : 0);
+    gl.uniform1f(p.u('uViewH'), sky.heightMm);
    });
+   entry(res.fields[0], false);
+   entry(res.fields[2], true);
+
+   // ---- 3. The lamp's disc and the diffuse bounces' spread (only with the shadow on)
+   gpu.section('shadow');
+   if (shadow) {
+    // The diffuse bounces enter from every direction: an even spread all round.
+    const blur = (src, dst, dir, sigmaMm) => gpu.draw(res.blur, dst.fb, size, p => {
+     gpu.bind(p, 0, 'uSrc', src.tex);
+     gl.uniform2f(p.u('uDir'), dir[0], dir[1]);
+     gl.uniform2f(p.u('uSize'), W, H);
+     gl.uniform1f(p.u('uSigma'), sigmaMm * pxPerMm);
+    });
+    blur(res.fields[2], res.fields[1], [1, 0], sky.spreadMm);
+    blur(res.fields[1], res.fields[2], [0, 1], sky.spreadMm);
+    // The lamp: every direction on its disc casts its own sharp shadow through the glass and
+    // past the frame; their average is the soft shadow (solid core, fade at the edge).
+    const samples = lampSamples(profile, lighting, frameHeightMm(), pxPerMm, MAX_LAMP_SAMPLES);
+    const S = new Float32Array(4 * MAX_LAMP_SAMPLES), Wt = new Float32Array(MAX_LAMP_SAMPLES);
+    samples.forEach((s, i) => { S.set([s.entry.x * pxPerMm, -s.entry.y * pxPerMm, s.frame.x, s.frame.y], 4 * i); Wt[i] = s.weight; });
+    lampSampleCount = samples.length;
+    gpu.draw(res.penumbra, res.fields[1].fb, size, p => {
+     gpu.bind(p, 0, 'uSrc', res.fields[0].tex);
+     gl.uniform2f(p.u('uSize'), W, H);
+     gl.uniform2f(p.u('uPanelMm'), W / pxPerMm, H / pxPerMm);
+     gl.uniform1f(p.u('uPxPerMm'), pxPerMm);
+     gl.uniform1f(p.u('uHeightPx'), H);
+     gl.uniform1i(p.u('uN'), samples.length);
+     gl.uniform4fv(p.u('uS'), S);
+     gl.uniform1fv(p.u('uW'), Wt);
+    });
+   }
   }
 
   // ---- 4. Second pass, weighted by coverage, plus glare
