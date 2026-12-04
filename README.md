@@ -178,3 +178,6 @@ v0.58.11: relocate an intact original six-metatile-row small tree between the bl
 
 
 v0.58.12: original hanging GOAL sign and chain metatiles $58/$59/$5A/$5B from intro level 01 columns 251–252, rows 23–27. Preserve original height (sign visible y64–71), relocate to world x224–255 between the small tree and pipe. Use an alternate original right scenery crop (columns 50–60) with clear shade-0 sky for the intact sign tiles. Static decoration, no goal interaction. Camera, movement and physical renderer unchanged.
+
+
+v0.58.13: speed only, no visible change. On screens faster than the panel's 59.73 Hz (most 90–144 Hz phones and laptops), the DMG-01 LCD screen skips redrawing the shapes and the light fields on display frames where no DMG frame is due, since nothing they feed changes then. Every frame checked pixel for pixel against v0.58.12 at 120 Hz, including light and shadow changes mid-run; about a third less GPU work per frame at 120 Hz, unchanged at 60 Hz. Added .gitignore; removed a committed Python cache file.
