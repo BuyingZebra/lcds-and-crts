@@ -14,10 +14,12 @@ import {createInfo} from './info.js';
 import {createView} from './view.js';
 import {readSVG} from '../vector/svg.js';
 
-/** The test cards every screen shows (tools/vector_test_cards.py). */
-// 'character': the Crystal Clear card, the owner's retro robot among test patterns
-// (tools/crystal_clear_card.py builds it from retro-robot.svg; rubber-hose.svg is kept, not shown). 'off-palette' is not offered on the page:
-// the tests show it to check that the screen refuses art outside the four greys.
+/** The vector screen's content. The page shows only 'character': the Crystal Clear card, the
+ * owner's retro robot among test patterns (tools/crystal_clear_card.py builds it from
+ * retro-robot.svg; rubber-hose.svg is kept, not shown). Archived, not on the page (v0.58.0,
+ * owner: useful later): 'card', the vector test card (tools/vector_test_cards.py), with its
+ * turning 'star'. The tests and the console still load it: lcdsAndCrts.showContent('card').
+ * 'off-palette' is for the tests: the screen must refuse art outside the four greys. */
 const CARD_FILES = {card: 'test-card.svg', character: 'crystal-clear.svg', 'off-palette': 'test-card-off-palette.svg', star: 'test-star.svg'};
 async function loadCards() {
  const entries = await Promise.all(Object.entries(CARD_FILES).map(async ([name, file]) =>
@@ -25,7 +27,7 @@ async function loadCards() {
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.57.0';
+export const APP_VERSION = '0.58.0';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -48,16 +50,15 @@ try {
  const [profile, cards, frameProfile] = await Promise.all([loadProfile(first), loadCards(), loadProfile(frameScreen)]);
  stage = createStage({stage: $('stage'), bezel: $('bezel'), canvas: $('panel'), error: $('error')}, cards, frameProfile);
  controls = createControls({
-  device: $('device'), deviceNote: $('deviceNote'), lighting: $('lighting'), lightNote: $('lightNote'),
-  room: $('room'), roomNote: $('roomNote'),
-  environment: $('environment'), envNote: $('envNote')
+  device: $('device'), lighting: $('lighting'), lightNote: $('lightNote'), room: $('room'),
+  environment: $('environment')
  }, () => stage.renderer);
  info = createInfo({title: $('infoTitle'), driveNote: $('driveNote'), cells: $('cells'), cellCanvas: $('cellPanel'), cellNote: $('cellNote'),
   figures: $('figures'), facts: $('facts'), status: $('status')});
  view = createView({
-  tabDemo: $('tabDemo'), tabInfo: $('tabInfo'), demoView: $('demoView'), infoView: $('infoView'),
+  infoButton: $('infoButton'), infoClose: $('infoClose'), demoView: $('demoView'), infoView: $('infoView'),
   familyButtons: [...document.querySelectorAll('[data-family]')],
-  title: $('title'), subtitle: $('subtitle'), iconLcd: $('iconLcd'), iconCrt: $('iconCrt'),
+  title: $('title'), subtitle: $('subtitle'),
   profileLabel: $('profileLabel'), profiles: $('profiles')
  }, {onScreen: selectScreen, onFamily: selectFamily, onTab: setInfoOpen});
  present(first, profile);
@@ -168,12 +169,6 @@ $('reset').addEventListener('click', () => {
  controls.show(shown.screen, shown.profile);
 });
 
-// The picker shows what the stage starts with (app/defaults.js DEFAULTS.content).
-if (stage) for (const button of document.querySelectorAll('[data-content]')) button.setAttribute('aria-pressed', String(button.dataset.content === stage.content));
-for (const button of document.querySelectorAll('[data-content]')) button.addEventListener('click', () => {
- stage.showContent(button.dataset.content);
- for (const other of document.querySelectorAll('[data-content]')) other.setAttribute('aria-pressed', String(other === button));
-});
 
 /** Copy report: everything needed to diagnose performance, as plain text. */
 function report() {
@@ -210,4 +205,6 @@ window.lcdsAndCrts = Object.freeze({
  FAMILIES, SCREENS, selectScreen
 });
 
+// A link to #info opens Info; otherwise the demo starts.
+view?.followAddress();
 start();

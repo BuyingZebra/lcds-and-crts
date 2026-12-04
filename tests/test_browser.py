@@ -66,14 +66,12 @@ def app_smoke(page, base):
     page.evaluate("window.lcdsAndCrts.showContent('off-palette')")
     page.wait_for_timeout(300)
     refused = page.evaluate("!document.getElementById('error').hidden && document.getElementById('error').textContent")
-    page.click("[data-content=card]")
+    page.evaluate("window.lcdsAndCrts.showContent('card')")   # the archived test card, still loadable
     page.wait_for_timeout(300)
     accepted = page.evaluate("document.getElementById('error').hidden")
-    page.click("[data-content=character]")
+    page.evaluate("window.lcdsAndCrts.showContent('character')")
     page.wait_for_timeout(300)
     character = page.evaluate("document.getElementById('error').hidden && window.lcdsAndCrts.content")
-    page.click("[data-content=card]")
-    page.wait_for_timeout(300)
     if not refused or "#777777" not in refused or not accepted or character != "character":
         errors.append("vector content switch: refused=%r accepted=%r character=%r" % (refused, accepted, character))
     seen.append("vector card ok, character ok, off-palette refused")
@@ -88,7 +86,7 @@ def app_smoke(page, base):
     # The Info tab runs the original panel under the defaults, whatever the controls say.
     page.locator("#device input").first.fill("0.9")
     page.locator("#device input").first.dispatch_event("input")
-    page.click("#tabInfo")
+    page.click("#infoButton")
     page.wait_for_timeout(2500)
     facts = page.locator("#facts dt").count()
     cells = page.evaluate("""() => { const c = window.lcdsAndCrts.cells; if (!c) return null;
@@ -99,7 +97,7 @@ def app_smoke(page, base):
         errors.append("cell screen not running: %r" % (cells,))
     elif abs(cells["contrast"] - 1) > 1e-9 or abs(cells["main"] - 0.9) > 1e-9:
         errors.append("cell screen should keep the default contrast while the main screen is at 0.9: %r" % (cells,))
-    page.click("#tabDemo")
+    page.click("#infoClose")
     print("app: " + ", ".join(seen) + f"; Info lists {facts} facts")
     ok = not errors and facts > 5 and page.locator("#error").is_hidden()
     if errors:

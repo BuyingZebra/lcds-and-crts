@@ -20,9 +20,9 @@ export const panel = Object.freeze({
  device: P => [{
   key: 'contrast', label: 'Contrast wheel', min: P.contrast.min, max: P.contrast.max, step: .01, initial: P.contrast.value,
   format: v => '×' + v.toFixed(2) + ' drive',
+  hint: 'The DMG-01\'s only picture control: sets the LCD drive voltage.',
   apply: (renderer, v) => renderer.setContrast(v)
  }],
- deviceNote: () => 'The DMG-01\'s only picture control: its contrast wheel sets the LCD drive voltage.',
 
 
  // ---- Surroundings ---------------------------------------------------------
@@ -33,19 +33,15 @@ export const panel = Object.freeze({
  roomNote: '',
 
  temperatureRange: P => P.temperature.range_C,
- temperatureNote: 'Cold crystal is slower and smears more; warm crystal is faster. Valid 10–30 °C, the range of the source model.',
+ temperatureNote: 'Cold crystal is slower and smears more; warm is faster.',
  /** An inspection switch for the reflector shadow (not a property of the device or the room). */
  shadowSwitch: true,
  /** The Frame inset setting: the frame's height above the LCD (renderer.setInset). */
  frameInset: P => ({min: .5, max: 6, initial: P.lens?.gap_mm ?? 1}),
  conditionSwitch: true,           // the lens: in the box, or used (scratches)
  powerSwitch: true,               // the power switch: the LCD loses its drive
- lightNote: 'Light at an angle crosses the crystal at one point on the way in and another on the way out, so each shape casts a shadow away from the light. '
-  + 'The frame casts a shadow across the gap under the lens the same way. Two lights, as in a 3D program: the lamp casts the shadows '
-  + 'from a fixed angle, so each shape\'s shadow keeps the one length the glass gives it; set its direction and size here, and the frame\'s shadow with Frame inset '
-  + '(how far the image sits below the frame). Every shadow still comes from the lamp through the real glass, '
-  + 'and the room light fills them from everywhere at once, so no shadow is ever black. '
-  + 'The lighting stays even: a real slanted lamp would also dim the screen (an artistic choice, not physics).',
+ /** One line above the light's controls; the full story is in Info (How the light works). */
+ lightNote: 'A lamp casts the shadows; the room light fills them.',
 
 
  // ---- Info tab -----------------------------------------------------------------
@@ -105,6 +101,12 @@ export const panel = Object.freeze({
     + 'The room light mirrors off the lens front, the lens back and the LCD (n = ' + P.oblique.front_index + '): ' + Math.round(100 * lensReflectance(P, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10
     + '% at this light angle, against ' + Math.round(100 * lensReflectance({...P, lens: null}, Math.cos(renderer.lighting.angleDeg * Math.PI / 180)) * 10) / 10 + '% for the bare LCD'],
    ['Printed frame', 'shades the edges facing the light across the ' + (+renderer.bezelLipMm).toFixed(1) + ' mm gap (Frame inset; the lens gap, 1.0 mm by default, is assumed: the DMG\'s is unpublished); front glass ' + G.glass_mm + ' mm, the thickest common small-STN glass (0.4–1.1 mm; DMG value not published)'],
+   ['How the light works', 'Light at an angle crosses the crystal at one point on the way in and another on the way out, so each shape casts a shadow away from the light. '
+  + 'The frame casts a shadow across the gap under the lens the same way. Two lights, as in a 3D program: the lamp casts the shadows '
+  + 'from a fixed angle, so each shape\'s shadow keeps the one length the glass gives it; set its direction and size here, and the frame\'s shadow with Frame inset '
+  + '(how far the image sits below the frame). Every shadow still comes from the lamp through the real glass, '
+  + 'and the room light fills them from everywhere at once, so no shadow is ever black. '
+  + 'The lighting stays even: a real slanted lamp would also dim the screen (an artistic choice, not physics).'],
    ['Room light (physics, two values assumed, one artistic choice)', 'a lamp plus its diffuse bounces off the room, from every direction at once. '
     + 'The lamp casts the shadows; its direction, tilt and size are set for the shadows they cast (art-directed), and it lights the screen evenly at '
     + Math.round(100 * (renderer.lighting.exposure ?? 1) * (1 - (renderer.lighting.diffuse ?? 0))) + '%, the room light at '

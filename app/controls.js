@@ -84,9 +84,12 @@ export function applySettings(screen, profile, renderer) {
 // Building the panel
 // ===========================================================================
 
-/** One labelled slider row: name and value on top, the slider below, and optional words
- * under its two ends (ends: ['hard', 'soft']). */
-function slider({label, min, max, step, value, format, onInput, ends}) {
+/** One short line under a control: what it does (the full story is in Info). */
+const hintLine = text => Object.assign(document.createElement('small'), {className: 'hint', textContent: text});
+
+/** One labelled slider row: name and value on top, the slider below, optional words
+ * under its two ends (ends: ['hard', 'soft']), and a one-line hint. */
+function slider({label, min, max, step, value, format, onInput, ends, hint}) {
  const row = document.createElement('label');
  row.className = 'row';
  const name = Object.assign(document.createElement('span'), {textContent: label});
@@ -104,6 +107,7 @@ function slider({label, min, max, step, value, format, onInput, ends}) {
   under.append(...ends.map(text => Object.assign(document.createElement('i'), {textContent: text})));
   row.append(under);
  }
+ if (hint) row.append(hintLine(hint));
  return row;
 }
 
@@ -137,8 +141,8 @@ const lampOf = l => (l.exposure ?? 1) * (1 - (l.diffuse ?? 0));
 const roomOf = l => (l.exposure ?? 1) * (l.diffuse ?? 0);
 const mix = (lamp, room) => ({exposure: lamp + room, diffuse: room / (lamp + room)});
 
-/** An on/off switch: its state, its label for that state, and what a click does. */
-function toggle(get, text, flip) {
+/** An on/off switch: its state, its label for that state, what a click does, and a one-line hint. */
+function toggle(get, text, flip, hint) {
  const button = Object.assign(document.createElement('button'), {type: 'button', className: 'switch'});
  button.setAttribute('role', 'switch');
  const label = document.createElement('span');
@@ -146,11 +150,14 @@ function toggle(get, text, flip) {
  const showState = () => { button.setAttribute('aria-checked', String(get())); label.textContent = text(get()); };
  button.addEventListener('click', () => { flip(); showState(); });
  showState();
- return button;
+ if (!hint) return button;
+ const row = Object.assign(document.createElement('div'), {className: 'switch-row'});
+ row.append(button, hintLine(hint));
+ return row;
 }
 
 /**
- * @param {Object<string, HTMLElement>} el  device, deviceNote, lighting, lightNote, room, roomNote, environment, envNote
+ * @param {Object<string, HTMLElement>} el  device, lighting, lightNote, room, environment
  * @param {() => Object} currentRenderer   the stage's renderer at the time of the input
  */
 export function createControls(el, currentRenderer) {
@@ -175,52 +182,51 @@ export function createControls(el, currentRenderer) {
   el.lighting.replaceChildren(
    // Lamp brightness: on a reflective screen. With the room light, 100% in all shows the measured colours.
    ...!reflective ? [] : [slider({label: 'Lamp brightness', min: LAMP[0], max: LAMP[1], step: 5, value: pct(lampOf(settings.lighting)),
-    format: v => v + '%', onInput: v => setLight(mix(v / 100, roomOf(settings.lighting)))})],
+    format: v => v + '%', hint: 'The lamp\'s strength. With 35% room light, 65% shows the measured colours.',
+    onInput: v => setLight(mix(v / 100, roomOf(settings.lighting)))})],
    // Shadow direction: where the shadows fall; the lamp sits on the opposite side.
    slider({label: 'Shadow direction', min: 0, max: 355, step: 5, value: shadowDirOf(settings.lighting.azimuthDeg),
-    format: showDirection, onInput: v => setLight({azimuthDeg: azimuthOf(v)})}),
+    format: showDirection, hint: 'Which way shadows fall; the light comes from the other side.', onInput: v => setLight({azimuthDeg: azimuthOf(v)})}),
    // Shadow softness: the lamp's size, from a point (hard edges) to a broad source (soft edges).
    // The only softness control, as in a 3D program (a sun's angle, an area light's size).
    slider({label: 'Shadow softness', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),
-    format: String, ends: ['hard', 'soft'], onInput: v => setLight({sourceDeg: sourceOf(v)})}),
+    format: String, ends: ['hard', 'soft'], hint: 'The light\'s size: small gives crisp edges, large soft ones.', onInput: v => setLight({sourceDeg: sourceOf(v)})}),
    // Frame inset: how far the image sits below the black frame. A deeper inset lengthens the
    // frame's shadow and darkens the room light near the frame; the pixels' shadows stay put.
    ...!def.frameInset ? [] : [(() => { const r = def.frameInset(profile); return slider({label: 'Frame inset', min: r.min, max: r.max, step: .1,
-    value: settings.insetMm ?? r.initial, format: v => v.toFixed(1) + ' mm',
+    value: settings.insetMm ?? r.initial, format: v => v.toFixed(1) + ' mm', hint: 'How deep the screen sits under the frame: sets the frame\'s shadow.',
     onInput: v => { settings.insetMm = v; currentRenderer().setInset(v); }}); })()],
    // Room light: the lamp's light off the walls and ceiling, from everywhere at once (a world
    // or skydome light). It lifts every shadow; it never goes out, so no shadow is ever black.
    ...!reflective ? [] : [slider({label: 'Room light', min: ROOM[0], max: ROOM[1], step: 5, value: pct(roomOf(settings.lighting)),
-    format: v => v + '%', onInput: v => setLight(mix(lampOf(settings.lighting), v / 100))})]);
+    format: v => v + '%', hint: 'Light bounced off the room. It fills every shadow.',
+    onInput: v => setLight(mix(lampOf(settings.lighting), v / 100))})]);
 
   // ---- On the device
   el.device.replaceChildren(...def.device(profile).map(control => slider({
    ...control, value: knobs[control.key],
    onInput: v => { knobs[control.key] = v; control.apply(currentRenderer(), v); }
   })));
-  if (def.powerSwitch) el.device.append(toggle(() => settings.power, on => on ? 'Power on' : 'Power off · the panel relaxes',
-   () => { settings.power = !settings.power; currentRenderer().setPower(settings.power); }));
-  el.deviceNote.textContent = def.deviceNote(profile);
+  if (def.powerSwitch) el.device.append(toggle(() => settings.power, on => on ? 'Power on' : 'Power off',
+   () => { settings.power = !settings.power; currentRenderer().setPower(settings.power); },
+   'Off cuts the drive: the image fades as the crystal relaxes.'));
 
   // ---- Surroundings
   el.lightNote.textContent = def.lightNote;
+  el.lightNote.hidden = !def.lightNote;
   const room = def.roomLight(profile);
   el.room.replaceChildren();
   if (room) el.room.append(slider({
-   ...room, label: 'Room brightness', value: settings.roomLux ?? room.initial,
+   ...room, label: 'Room brightness', value: settings.roomLux ?? room.initial, hint: def.roomNote,
    onInput: v => { settings.roomLux = v; room.apply(currentRenderer(), v); }
   }));
-  el.roomNote.textContent = def.roomNote;
-  el.roomNote.hidden = !room;
   const range = def.temperatureRange(profile);
   el.environment.replaceChildren();
   if (range) el.environment.append(slider({
    label: 'Panel temperature', min: range[0], max: range[1], step: 1, value: clampTo(range, settings.celsius),
-   format: v => v + ' °C',
+   format: v => v + ' °C', hint: def.temperatureNote,
    onInput: v => { settings.celsius = v; currentRenderer().setTemperature(v); }
   }));
-  el.envNote.textContent = def.temperatureNote;
-  el.envNote.hidden = !range;
  }
 
  return Object.freeze({show});

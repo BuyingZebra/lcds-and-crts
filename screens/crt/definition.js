@@ -20,16 +20,17 @@ export const definition = Object.freeze({
    key: 'brightness', label: 'Brightness knob', min: P.controls.brightness.min, max: P.controls.brightness.max, step: .005,
    initial: P.controls.brightness.value,
    format: v => v === 0 ? 'raster off' : Math.round(v * 100) + '% beam',
+   hint: 'Lights the whole raster, picture or not.',
    apply: (renderer, v) => renderer.setBrightness(v)
   },
   {
    key: 'contrast', label: 'Contrast knob', min: P.controls.contrast.min, max: P.controls.contrast.max, step: .01,
    initial: P.controls.contrast.value,
    format: v => Math.round(v * 100) + '% video',
+   hint: 'Sets the strength of the video signal.',
    apply: (renderer, v) => renderer.setContrast(v)
   }
  ],
- deviceNote: P => 'The ' + monitorName(P) + '\'s brightness and contrast knobs. Brightness lights the whole raster; contrast sets the video signal.',
 
 
  // ---- Surroundings ---------------------------------------------------------
@@ -43,10 +44,9 @@ export const definition = Object.freeze({
   format: lux => lux + ' lx · ' + (lux === 0 ? 'dark room' : lux < 50 ? 'very dim' : lux < 200 ? 'dim room' : lux < 400 ? 'lit room' : 'office lighting'),
   apply: (renderer, lux) => renderer.setRoomLux(lux)
  }),
- roomNote: 'A dark room lets the afterglow show: the room\'s reflection off the glass no longer hides it. '
-  + 'The phosphor\'s own light is the same in any room; your eye adapts to the screen.',
+ roomNote: 'A dark room lets the phosphor\'s afterglow show.',
  temperatureNote: '',
- lightNote: 'The screen makes its own light. The room light greys the phosphor behind the glass, and the bezel shades the edges that face it.',
+ lightNote: 'The screen makes its own light; the room only greys the glass.',
 
 
  // ---- Info tab -----------------------------------------------------------------

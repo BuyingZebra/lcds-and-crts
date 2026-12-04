@@ -70,7 +70,7 @@ describe('Screens on offer',async()=>{
   for(const [name,kind] of Object.entries(KINDS)){
    assert.match(kind.VERSION,/^\d+\.\d+\.\d+$/,name);
    for(const fn of ['createRenderer','checkProfile'])assert.equal(typeof kind[fn],'function',name+'.'+fn);
-   for(const key of ['prepare','device','deviceNote','roomLight','roomNote','temperatureRange','temperatureNote','lightNote','driveNote','facts'])
+   for(const key of ['prepare','device','roomLight','roomNote','temperatureRange','temperatureNote','lightNote','driveNote','facts'])
     assert.ok(key in kind.definition,name+' definition lacks '+key);
   }
  });
@@ -98,7 +98,9 @@ describe('Screens on offer',async()=>{
     assert.equal(row.length,2);
     for(const cell of row)assert.ok(typeof cell==='string'&&cell.length&&!/undefined|NaN/.test(cell),screen.id+': '+row);
    }
-   assert.ok(def.driveNote(P).length&&def.deviceNote(P).length);
+   assert.ok(def.driveNote(P).length);
+   for(const c of def.device(P))assert.ok(c.hint&&c.hint.length<=70,screen.id+' '+c.key+': one short line');
+   for(const n of [def.lightNote,def.temperatureNote,def.roomNote].filter(Boolean))assert.ok(n.length<=70,'short note: '+n);
   }
  });
 });
@@ -110,7 +112,7 @@ describe('Defaults',async()=>{
 
  test('frozen: a visitor\'s settings cannot change them',()=>{
   assert.equal(DEFAULTS.content,'character','the Crystal Clear card first');
-  assert.match(read('index.html'),/data-content="character" aria-pressed="true"/);
+  assert.doesNotMatch(read('index.html'),/data-content=/,'no content picker: the test card is archived');
   assert.ok(Object.isFrozen(DEFAULTS)&&Object.isFrozen(DEFAULTS.room.lighting)&&Object.isFrozen(DEFAULTS.knobs['dmg-01-lcd']));
  });
  test('the owner\'s room: a 15° lamp 19° from the top left, 35% diffuse bounces, 25 °C, lens in the box',()=>{

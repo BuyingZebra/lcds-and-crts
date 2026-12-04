@@ -1,5 +1,5 @@
-/* The page around the screen: Demo / Info tabs, the LCD / CRT switch, the
- * panel or phosphor buttons, and the card's title, subtitle and icon.
+/* The page around the screen: the Info button (and Info's close button), the
+ * LCD / CRT switch, the panel or phosphor buttons, and the card's title and subtitle.
  * It shows choices and reports them; main.js decides what they do. */
 
 import {FAMILIES, screensIn} from './screens.js';
@@ -7,21 +7,34 @@ import {FAMILIES, screensIn} from './screens.js';
 
 /**
  * @param {Object<string, HTMLElement>} el
- * @param {{onScreen:(id:string)=>void, onFamily:(family:string)=>void, onTab:(info:boolean)=>void}} on
+ * @param {{onScreen:(id:string)=>void, onFamily:(family:string)=>void, onTab:(info:boolean)=>void}} on  (onTab: Info opened, true, or closed)
  */
 export function createView(el, on) {
 
- // ---- Demo / Info --------------------------------------------------------------
+ // ---- Info ---------------------------------------------------------------------
+ // The black Info button on the screen's card opens Info in place of the demo; the
+ // matching close button in the same corner returns. Info has its own address (#info),
+ // so the browser's or phone's Back button closes it too, and a link can open it.
 
- for (const [tab, info] of [[el.tabDemo, false], [el.tabInfo, true]]) {
-  tab.addEventListener('click', () => {
-   el.tabDemo.setAttribute('aria-selected', String(!info));
-   el.tabInfo.setAttribute('aria-selected', String(info));
-   el.demoView.hidden = info;
-   el.infoView.hidden = !info;
-   on.onTab(info);
-  });
+ let infoShown = false, pushed = false;
+ function setInfo(open) {
+  if (open === infoShown) return;
+  infoShown = open;
+  el.demoView.hidden = open;
+  el.infoView.hidden = !open;
+  el.infoButton.setAttribute('aria-expanded', String(open));
+  on.onTab(open);
+  window.scrollTo(0, 0);
+  (open ? el.infoClose : el.infoButton).focus({preventScroll: true});
  }
+ const fromAddress = () => setInfo(location.hash === '#info');
+ el.infoButton.addEventListener('click', () => { pushed = true; location.hash = 'info'; });
+ el.infoClose.addEventListener('click', () => {
+  // Opened here: step back, as the Back button would. Arrived at #info from a link: drop the hash.
+  if (pushed) { pushed = false; history.back(); }
+  else { history.replaceState(null, '', location.pathname + location.search); setInfo(false); }
+ });
+ window.addEventListener('hashchange', fromAddress);
 
 
  // ---- LCD / CRT --------------------------------------------------------------
@@ -38,9 +51,6 @@ export function createView(el, on) {
 
   el.title.textContent = family.title;
   el.subtitle.replaceChildren(...screen.sub.flatMap((line, i) => i ? [document.createElement('br'), line] : [line]));
-  // SVG elements have no .hidden property: toggle the attribute.
-  el.iconLcd.toggleAttribute('hidden', screen.family !== 'lcd');
-  el.iconCrt.toggleAttribute('hidden', screen.family !== 'crt');
 
   el.profileLabel.textContent = family.picker;
   // One screen per family: no picker. It comes back when a family has more than one.
@@ -53,5 +63,7 @@ export function createView(el, on) {
   }));
  }
 
- return Object.freeze({show});
+ return Object.freeze({show,
+  /** Open Info if the address asks for it (#info); call once the screen is shown. */
+  followAddress: fromAddress});
 }
