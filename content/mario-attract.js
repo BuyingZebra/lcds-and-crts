@@ -32,9 +32,17 @@ function buildDemo(data,decode){
  function terrain(id,x,y){for(let yy=0;yy<16;yy++)for(let xx=0;xx<16;xx++)if(x+xx>=0&&x+xx<W&&y+yy>=0&&y+yy<136)background[(y+yy)*W+x+xx]=sourcePixel(id,xx,yy);}
  terrain(0x1e,0,88);terrain(0x22,0,104);terrain(0x2b,0,120);terrain(0x1e,16,104);terrain(0x22,16,120);
  for(let i=0;i<5;i++)terrain(i===1||i===3?1:0,64+i*16,64);
- // Original coin metatile 48 (plain background); these are stationary BG coins,
- // not the separate spinning-coin object. Do not synthesize rotation frames.
- for(const x of [88,108,128])terrain(0x48,x,19);
+ // Original coin metatiles $48 (background shade 0) and $49 (shade 1).
+ // Coins are native BG metatiles, not transparent sprites. Place only on a
+ // complete matching background cell, aligned with the original level grid.
+ const coinSlots=[{x:96,y:24,id:0x49,bg:1},{x:112,y:24,id:0x49,bg:1},{x:144,y:24,id:0x48,bg:0}];
+ for(const {x,y,id,bg} of coinSlots){
+  if((x+camera)%16||(y+TOP)%16)throw Error("Coin off original metatile grid");
+  for(let yy=0;yy<16;yy++)for(let xx=0;xx<16;xx++){
+   if(background[(y+yy)*W+x+xx]!==bg)throw Error("Coin background mismatch");
+  }
+  terrain(id,x,y);
+ }
  const states=[];let x=43,vel=128,dir=1,walk=0;
  for(let tick=0;tick<PERIOD;tick++){
   const input=tick>=60&&tick<150?1:tick>=240&&tick<330?-1:0;
@@ -61,7 +69,7 @@ function buildDemo(data,decode){
   }
  }
  function hud(out,tick){
-  const tiles=data.hud.slice(),timer=String(400-Math.floor(tick/60)).padStart(3,"0");
+  const tiles=data.hud.slice(),timer=String(400-Math.floor(tick/48)).padStart(3,"0");
   tiles[2]=128;tiles[3]=133;for(let i=0;i<3;i++)tiles[17+i]=128+Number(timer[i]);
   for(let i=0;i<20;i++)for(let y=0;y<8;y++)for(let x=0;x<8;x++)out[(136+y)*W+i*8+x]=tilePixel(tiles[i],x,y);
  }
@@ -74,7 +82,7 @@ function buildDemo(data,decode){
   sprite(out,player,0,data.poses[s.pose],s.x,s.y-1-bottoms[s.pose]);
   hud(out,s.tick);return out;
  }
- return {frame,states,period:PERIOD,bottoms};
+ return {frame,states,period:PERIOD,bottoms,coinSlots};
 }
 const demo = buildDemo(DATA, s => Uint8Array.from(atob(s), c=>c.charCodeAt(0)));
 export const MARIO_PERIOD = demo.period;
@@ -82,3 +90,5 @@ export const marioLevels = demo.frame;
 export const marioState = tick => ({...demo.states[((Math.floor(tick)%demo.period)+demo.period)%demo.period]});
 export const marioLevelStrip = () => Uint8Array.from(DATA.levelStrip);
 export const marioPoseBottoms = () => [...demo.bottoms];
+
+export const marioCoinSlots = () => demo.coinSlots.map(s=>({...s}));

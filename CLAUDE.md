@@ -69,3 +69,6 @@ v0.58.6: contained Mario scene, no jumping, two-step terrain boundary, block-row
 
 
 v0.58.7: original assets only in Mario scene; shared VRAM bank copies and exact original player mappings now recovered. Static BG coins, original HUD. Preserve layout and physical renderer; do not reintroduce reconstructed art.
+
+
+v0.58.8 authenticity audit: retain original BG coin metatiles $48/$49, choose matching solid-background cells, never treat palette index 0 as transparent for a BG tile. Timer decrement every 48 refreshes, not 60. Keep custom layout and native display unchanged; enemy behavior timing still needs cartridge verification.

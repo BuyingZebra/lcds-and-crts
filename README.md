@@ -163,3 +163,6 @@ v0.58.6: contained fixed-camera scene with two terrain steps, five blocks, three
 
 
 v0.58.7: replaces all hand-drawn graphics with original shared graphics banks from [patricksmill/marioland2](https://github.com/patricksmill/marioland2), exact player pointer-table mappings, Koopa mapping records and HUD template. Fixed scene layout preserved. Mario uses grounded walking caps, friction, native displacement and four-frame pose cadence. Koopa patrol is scripted using edge-walker cadence; background coins are static original metatiles, not invented rotation. No optical changes.
+
+
+v0.58.8: original BG coin variants $48/$49 now placed on grid-aligned, shade-matched 16×16 background cells. No masking, altered pixels or sprite substitution. The source guard checks all 256 background pixels for each coin. HUD countdown uses the ROM's 48-refresh interval (sTimerTickCounter=$30). Enemy patrol endpoints remain scripted; exact Koopa behavior/palette-state timing has not been cross-checked against a running ROM. Physical renderer unchanged.
