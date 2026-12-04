@@ -49,6 +49,7 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 
 ## Open items
 
+0. Next change (owner, 2026-12-03): the Simulation group holds only Running and Reset settings; fold them into one row under the controls, with no Simulation heading.
 1. Cell screen research: row-by-row scan timing (include only if visible), cell edge sharpness through glass and lens, and the aperture fill (0.875 is from an idealised drawing; the darkest shades' red cannot balance at that fill, which hints it is too small).
 2. Hand-made authentic art for the cell screen (owner).
 3. Identify how the DMG-01 LCD screen differs from the original cell panel.
