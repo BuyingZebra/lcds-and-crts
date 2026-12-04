@@ -119,7 +119,7 @@ export const panel = Object.freeze({
     + 'so the screen sits in the page as one piece. The screen\'s light, glare and scratches are the screen\'s only and never touch the frame. '
     + 'Its shape follows the real lens print loosely: ' + P.lens.print.corner_mm + ' mm corners; on the main screen ' + P.lens.print.frames.screen.borders_mm[0] + ' mm borders left and right, '
     + P.lens.print.frames.screen.borders_mm[1] + ' mm top and bottom and a ' + (P.lens.print.frames.screen.bottom_right_corner_mm ?? P.lens.print.corner_mm)
-    + ' mm bottom-right corner (the real lens has one large corner there); here ' + P.lens.print.frames.info.borders_mm[0] + ' mm all round. '
+    + ' mm bottom-right corner (the real lens has one large corner there); here the same shape, slimmer: ' + P.lens.print.frames.info.borders_mm[0] + ' mm left and right, ' + P.lens.print.frames.info.borders_mm[1] + ' mm top and bottom. '
     + 'Its height above the LCD (Frame inset) is physics: it casts the frame\'s shadow on the screen. '
     + 'The window is a little larger than the dots, so a thin strip of LCD '
     + 'with no electrodes (' + P.lens.print.strip_mm.join(' × ') + ' mm) shows around them in the LCD-disabled colour, darker where the frame shades it']] : []),

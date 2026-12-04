@@ -16,19 +16,19 @@ const P = JSON.parse(read('profiles/dmg-01-stn.json'));
 describe('The lens print, fitted around each panel', () => {
  const cells = lensGeometry(P, undefined, 'info'), vector = lensGeometry(P, [PANEL.w, PANEL.h], 'screen');
 
- test('the main frame is wider left and right than top and bottom; the Info frame is even', () => {
+ test('both frames are wider left and right than top and bottom; the Info frame is slimmer', () => {
   near(vector.print.w, 10 + vector.window.w + 10, 1e-9, 'main width');
   near(vector.print.h, 5 + vector.window.h + 5, 1e-9, 'main height: half the sides');
-  near(cells.print.w, 4 + cells.window.w + 4, 1e-9, 'info width');
+  near(cells.print.w, 7 + cells.window.w + 7, 1e-9, 'info width: the main frame\'s shape, slimmer');
   near(cells.print.h, 4 + cells.window.h + 4, 1e-9, 'info height');
   assert.equal(P.lens.print.assumed, true);
   assert.match(P.lens.print.design, /design/);
   assert.deepEqual(P.lens.print.photo.size_mm, [75, 57], 'the real lens kept as reference');
  });
 
- test('the corners: 3 mm, and on the main screen a 9 mm bottom-right corner', () => {
+ test('the corners: 3 mm, and a 9 mm bottom-right corner on both frames', () => {
   for (const g of [cells, vector]) assert.equal(g.cornerMm, 3);
-  assert.deepEqual(cells.cornersMm, [3, 3, 3, 3], 'the Info frame: four equal corners');
+  assert.deepEqual(cells.cornersMm, [3, 3, 9, 3], 'the Info frame: the main screen\'s large bottom-right corner too');
   assert.deepEqual(vector.cornersMm, [3, 3, 9, 3], 'the main screen: the bottom-right corner three times as large');
   assert.equal(P.lens.print.round_corner_mm, undefined);
  });

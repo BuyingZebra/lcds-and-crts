@@ -61,7 +61,7 @@ The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-di
 
 | | Value | Status |
 |---|---|---|
-| Shape | 3 mm corners; main screen 10 mm borders left and right, 5 mm top and bottom, and a 9 mm bottom-right corner; Info tab 4 mm all round | Design choice, after the real lens |
+| Shape | 3 mm corners; main screen 10 mm borders left and right, 5 mm top and bottom, and a 9 mm bottom-right corner; Info tab the same shape, slimmer so the panel stays large: 7 mm left and right, 4 mm top and bottom, the same 9 mm corner (v0.58.1) | Design choice, after the real lens |
 | Look | The page's cards: `--card-border`, `--card-bevel`, `--card-drop`, filled with `--dark` | Presentation |
 | Real lens (reference) | 75 × 57 mm with a 47.6 × 43.8 mm window, 13.7 mm from the left, 7.2 mm from the top, one 13.8 mm corner | Measured from an owner's photo of a real DMG; a glass replacement lens is listed at 75 × 57 mm |
 | Undriven strip | The window is 0.3 mm wider each side and 0.4 mm taller top and bottom than the dots: LCD with no electrodes, resting in the LCD-disabled colour | From the second-hand 47.6 × 43.8 mm window around Nintendo's 47 × 43 mm; the photo shows a wider strip on the left, not modelled |

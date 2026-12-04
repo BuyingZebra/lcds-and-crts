@@ -42,7 +42,9 @@ function measured(P) {
 }
 
 
-/** An idealised close-up: dots and the gaps between them, and what the eye averages. */
+/** An idealised close-up: dots and the gaps between them (v0.58.1: the close-up only). The dots
+ * have the measured colours' rounded corners (rx 6 on 64), so the Info figures match: a
+ * presentation choice, not a claim about the real cells' shape. */
 function closeUp(P) {
  const pal = linearPalette(P), off = pal[0], fill = P.cells.fill, gap = 1 - fill * fill;
  // A dot's own colour: BGB's whole-pixel average with the gap colour taken out.
@@ -50,19 +52,18 @@ function closeUp(P) {
  const grid = [[0, 1, 2, 3], [1, 2, 3, 3], [0, 0, 1, 2], [0, 1, 1, 0]], cell = 36, inner = cell * fill;
  let s = `<rect x="0" y="0" width="${4 * cell}" height="${4 * cell}" fill="${hex(off)}"/>`;
  grid.forEach((row, j) => row.forEach((sh, i) => {
-  s += `<rect x="${i * cell + (cell - inner) / 2}" y="${j * cell + (cell - inner) / 2}" width="${inner}" height="${inner}" fill="${hex(dot(sh))}"/>`;
+  s += `<rect x="${i * cell + (cell - inner) / 2}" y="${j * cell + (cell - inner) / 2}" width="${inner}" height="${inner}" rx="${(inner * 6 / 64).toFixed(2)}" fill="${hex(dot(sh))}"/>`;
  }));
- const X = 4 * cell + 28;
- grid.forEach((row, j) => row.forEach((sh, i) => {
-  s += `<rect x="${X + i * cell}" y="${j * cell}" width="${cell}" height="${cell}" fill="${hex(pal[sh + 1])}"/>`;
- }));
- s += text(0, 4 * cell + 16, 'up close (idealised)', 'class="fig-label"') + text(X, 4 * cell + 16, 'what the eye sees', 'class="fig-label"');
+ // Centred in the width the figure had with two views, so the dots keep their size on the page.
+ const W = 8 * cell + 28, X0 = (W - 4 * cell) / 2;
+ s = `<g transform="translate(${X0} 0)">${s}${text(2 * cell, 4 * cell + 16, 'up close (idealised)', 'class="fig-label" text-anchor="middle"')}</g>`;
  const pitch = P.panel.active_mm[0] / P.panel.dots[0];
- return {title: 'Dots and gaps', svg: `<svg viewBox="-2 -2 ${X + 4 * cell + 4} ${4 * cell + 24}" role="img" aria-label="Idealised close-up of DMG dots">${s}</svg>`,
+ return {title: 'Dots and gaps', svg: `<svg viewBox="-2 -2 ${W + 4} ${4 * cell + 24}" role="img" aria-label="Idealised close-up of DMG dots">${s}</svg>`,
   caption: 'Dots are ' + (pitch * 1000).toFixed(0) + ' µm apart (Nintendo: ' + P.panel.active_mm.join(' × ') + ' mm, ' + P.panel.dots.join(' × ') + ' dots). '
    + 'The gaps are never driven, so they show the LCD-off colour; BGB notes that this makes each dot bluer than the average you see. '
    + 'The gap width is unknown (BGB\'s drawing, ' + (fill * 100).toFixed(1) + '% fill, is its own guess). The DMG-01 LCD screen draws no grid: '
-   + 'it shows what the eye averages, so modern art stays clean. The original panel, above, draws the cells and gaps this way.'};
+   + 'it shows what the eye averages, so modern art stays clean. The original panel, above, draws the cells and gaps this way. '
+   + 'The dots\' rounded corners are for the page, matching the colour swatches.'};
 }
 
 
