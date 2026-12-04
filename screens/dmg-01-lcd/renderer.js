@@ -18,12 +18,31 @@ import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratch
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, MAX_POINTS} from './shaders.js';
 import {createVectorPainter} from '../../vector/draw.js';
 
-export const VERSION = '0.13.1';
+export const VERSION = '0.14.0';
 
 const MAX_STEPS_PER_FRAME = 8;     // DMG frames advanced in one display frame, at most
 const POINT_PITCH_MM = .025;       // points no further apart than this on the panel (40 per mm)
 const POINT_BUDGET = 2.4e7;        // points in all (one byte each, plus a stencil byte)
 
+
+/** Whether two scenes ([{shape, matrix, value?, ...}]) draw the same: the same shapes in the
+ * same order, each with the same matrix, drive level and other fields. */
+function sameScene(a, b) {
+ if (a === b) return true;
+ if (!a || !b || a.length !== b.length) return false;
+ for (let i = 0; i < a.length; i++) {
+  const x = a[i], y = b[i];
+  if (x === y) continue;
+  const keys = Object.keys(x);
+  if (keys.length !== Object.keys(y).length) return false;
+  for (const key of keys) {
+   const u = x[key], v = y[key];
+   if (u === v) continue;
+   if (!Array.isArray(u) || !Array.isArray(v) || u.length !== v.length || u.some((e, j) => e !== v[j])) return false;
+  }
+ }
+ return true;
+}
 
 /** @returns {import('../contract.js').ScreenRenderer} */
 /**
@@ -74,6 +93,11 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
  let shadow = true;                // false: light leaves where it entered (for inspection; not physical)
  let lampSampleCount = 0;           // directions sampled on the lamp's disc, last frame
  let points = 1;                   // points per pixel, each way
+ let visible = true;               // false: the canvas is out of sight (setVisible); the panel still runs
+ // Work skipped when its result would be the same bits as last time (v0.59.0): the shapes when
+ // the scene is the same, the screen's picture when nothing it reads has changed.
+ let drawnScene = null;            // the scene items last drawn at the points, and the size they were drawn at
+ let shownKey = null;              // everything the picture on the canvas was drawn from
 
 
  // ===========================================================================
@@ -90,6 +114,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32UI, 1, 1, 0, gl.RGBA_INTEGER, gl.UNSIGNED_INT, new Uint32Array(4));
   uploadTables();
   res.scratchTex = null;
+  drawnScene = shownKey = null;
   if (scratches) res.scratchTex = uploadScratches(gl, scratches);
   if (surface.W && surface.H) allocate();
  }
@@ -189,6 +214,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   res.size = [W, H];
   last = null;
   init = 1;
+  drawnScene = shownKey = null;
  }
 
  function reset() {
@@ -231,9 +257,11 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
 
   // ---- 0. The shapes, at every point of every pixel
   gpu.section('shapes');
-  if (updating) {
+  // The same scene at the same size draws the same points: the content target already holds them.
+  if (updating && !sameScene(drawnScene, scene)) {
    const k = pxPerMm * points, toPoints = m => [m[0] * k, m[1] * k, m[2] * k, m[3] * k, m[4] * k, m[5] * k];
    res.painter.draw(res.contentFb, [W * points, H * points], scene.map(item => ({...item, matrix: toPoints(item.matrix)})));
+   drawnScene = scene;
   }
 
   // ---- 1. Levels, moving states, and whole DMG frames of physics per level
@@ -276,6 +304,9 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   // Everything the light fields (passes 2 and 3) depend on besides the state.
   const key = [current, W, H, pxPerMm, frameHeightMm(), shadow, JSON.stringify(lighting)].join('|');
   const fieldsValid = !updating && res.fieldsKey === key && res.fieldsProfile === profile;
+  // Out of sight, the light fields and the picture wait: they depend only on the state and the
+  // room, so the first frame back in sight computes them as they would have been.
+  if (!visible) { res.fieldsKey = shownKey = null; gpu.section(null); return; }
   res.fieldsKey = key; res.fieldsProfile = profile;
   if (!fieldsValid) {
    // ---- 2. First pass through the pixel, shaded by the bezel
@@ -327,6 +358,11 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   }
 
   // ---- 4. Second pass, weighted by coverage, plus glare
+  // The canvas keeps showing its last picture when nothing is drawn: if the state, the light
+  // fields and every setting the picture reads are as they were, that picture is this one.
+  const pictureKey = [current, key, JSON.stringify(viewing), grainOn, condition, scratches ? 1 : 0, res.scratchTex ? 1 : 0].join('|');
+  if (fieldsValid && shownKey === pictureKey && res.shownProfile === profile) { gpu.section(null); return; }
+  shownKey = pictureKey; res.shownProfile = profile;
   gpu.section('second pass + glare');
   const toView = entryOffsetMm(profile, viewing.polarDeg, viewing.azimuthDeg);
   const mean = {x: kernel.mean.x - toView.x, y: kernel.mean.y - toView.y};
@@ -428,6 +464,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   setProfile(next) {
    profile = checkProfile(next);
    if (res && !gpu.lost) { uploadTables(); init = 1; }
+   shownKey = null;
   },
   /** Average CPU and GPU time per pass since the last call (diagnostic report). */
   timings: gpu.takeTimings,
@@ -453,7 +490,12 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
    scratches = condition === 'box' ? null : lensScratches(profile, condition, lensSize);
    if (scratches && scratches.maxPerCell > MAX_PER_CELL) throw new Error('Too many scratches in one lens cell: ' + scratches.maxPerCell);
    if (res && !gpu.lost) res.scratchTex = scratches ? uploadScratches(gl, scratches, res.scratchTex ?? {}) : res.scratchTex;
+   shownKey = null;
   },
+  /** Whether the canvas can be seen (app/stage.js watches it). Out of sight the panel keeps
+   * running, so it looks the same when it comes back; only the light and the picture wait. */
+  get visible() { return visible; },
+  setVisible(on) { visible = Boolean(on); },
   /** The LCD switched on or off (the DMG's LCD enable; with no drive the panel relaxes to its unpowered rest). */
   get power() { return power; },
   setPower(on) { power = Boolean(on); },

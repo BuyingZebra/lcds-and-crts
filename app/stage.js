@@ -133,6 +133,12 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
  window.visualViewport?.addEventListener('resize', fitSoon);
  new ResizeObserver(fit).observe(stage);
 
+ // Out of sight (scrolled away), a screen may skip what only the eye needs (renderer.setVisible):
+ // the panel keeps running, so it looks the same when it returns. The margin, half the window
+ // each way, starts drawing again before any of it comes back into view.
+ let inSight = true;
+ new IntersectionObserver(entries => { inSight = entries[entries.length - 1].isIntersecting; }, {rootMargin: '50% 0px'}).observe(holder);
+
 
  // ---- Drawing -------------------------------------------------------------------
 
@@ -144,6 +150,7 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
   // Shapes in drive levels: the processor takes them as they are, or not at all.
   if (kindOf(screen).definition.scene) renderer.setScene(scene(now));
   else paintScene(renderer.beginContent(), scene(now));
+  renderer.setVisible?.(inSight);
   const t = performance.now();
   renderer.frame(now);
   mount?.sync(renderer, now);
