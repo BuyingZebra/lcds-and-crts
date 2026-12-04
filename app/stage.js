@@ -17,6 +17,7 @@ import {PANEL, cardScene, paintScene} from '../content/scenes.js';
 import {animate} from '../content/animate.js';
 import {lensRendererOptions, onWindow, createLensMount} from './lens-mount.js';
 import {lensGeometry} from '../optics/lens.js';
+import {DEFAULTS} from './defaults.js';
 
 const STAGE_MARGIN_PX = 24;
 const MAX_HEIGHT = .88;           // a framed screen is at most this share of the window tall
@@ -44,7 +45,7 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
  const holder = document.createElement('div');
  canvas.replaceWith(holder);
  holder.append(canvas);
- let shown = 'card';               // the name of the test card on show
+ let shown = DEFAULTS.content;     // the name of the test card on show (app/defaults.js)
 
 
  // ---- What the screen shows ------------------------------------------------------

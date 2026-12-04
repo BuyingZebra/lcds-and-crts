@@ -1,11 +1,11 @@
-/* The DMG-01's lens: its print, its window and the power light, shared by both
+/* The DMG-01's lens: its print and its window, shared by both
  * DMG-01 screens (optics/lens.js, app/lens-mount.js). Run: node --test tests/ */
 
 import {describe, test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {lensGeometry, onActiveArea, createPowerLight} from '../optics/lens.js';
+import {lensGeometry, onActiveArea} from '../optics/lens.js';
 import {PANEL} from '../content/scenes.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -49,49 +49,33 @@ describe('The lens print, fitted around each panel', () => {
   assert.match(read('content/test-card.svg'), /viewBox="0 0 480 920"/);
  });
 
- test('the main frame has the power light, labelled POWER, in its left border; the Info frame has none', () => {
-  assert.ok(vector.led.x - vector.led.d / 2 > 0 && vector.led.x + vector.led.d / 2 < vector.window.x);
-  near(vector.led.y - vector.window.y, 14.5, 1e-9, 'below the window top');
-  assert.equal(vector.led.label, 'POWER');
-  assert.equal(cells.led, null);
- });
-
  test('a profile without a printed lens has no lens geometry', () => {
   assert.equal(lensGeometry({panel: {active_mm: [10, 10]}}), null);
  });
 });
 
-describe('The power light: the DMG\'s circuit (Gekkio, DMG-LCD-06) with a fade from real parts', () => {
- test('steady on: a little over half a milliamp through the low-current LED', () => {
-  const light = createPowerLight(P);
-  assert.equal(light.update(16.7, true), 1);
-  assert.ok(light.onMilliamps > .3 && light.onMilliamps < .8, light.onMilliamps + ' mA');
+describe('The frame: presentation, styled like the page\'s cards (v0.57.0)', () => {
+ const html = read('index.html');
+ test('no power light: not in the profile, the frames, the page or the code', () => {
+  assert.equal(P.power_led, undefined);
+  for (const style of Object.values(P.lens.print.frames)) assert.equal(style.power_light, undefined);
+  for (const name of ['optics/lens.js', 'app/lens-mount.js', 'index.html', 'panels/dmg-01/definition.js', 'app/controls.js', 'tools/dmg01_profile.mjs'])
+   assert.doesNotMatch(read(name), /power.?light|power_led|createPowerLight|lens-label/i, name);
  });
-
- test('switched on, it stays dark while the capacitor charges, then swells to full in under 0.3 s', () => {
-  const light = createPowerLight(P, false);
-  assert.ok(light.update(50, true) < .01, 'too dim to see at 50 ms');
-  let t = 50, level = 0;
-  while (level < .9 && t < 1000) { level = light.update(10, true); t += 10; }
-  assert.ok(t > 100 && t < 300, 'full at ' + t + ' ms');
+ test('the cards and the frame share one set of effects: edge, bevel highlight, drop shadow', () => {
+  const rule = sel => html.match(new RegExp('\\n' + sel.replace(/[.:]/g, '\\$&') + '\\{([^}]*)\\}'))?.[1] ?? '';
+  for (const v of ['--card-border', '--card-bevel', '--card-drop']) assert.match(html, new RegExp(v + ':'), v + ' defined once');
+  assert.match(rule('.card'), /border:var\(--card-border\)/);
+  assert.match(rule('.card'), /box-shadow:var\(--card-bevel\),var\(--card-drop\)/);
+  assert.match(rule('.lens-mount'), /box-shadow:var\(--card-drop\)/);
+  assert.match(rule('.lens-mount'), /background:var\(--dark\)/, 'the page\'s dark');
+  assert.match(rule('.lens-mount::after'), /border:var\(--card-border\)/);
+  assert.match(rule('.lens-mount::after'), /box-shadow:var\(--card-bevel\)/);
  });
-
- test('switched off, it fades over about a second, with a dim tail', () => {
-  const light = createPowerLight(P);
-  const at = ms => light.update(ms, false);
-  const half = at(250);
-  assert.ok(half > .5 && half < .75, 'at 0.25 s: ' + half);
-  const one = at(750);
-  assert.ok(one > .1 && one < .3, 'at 1 s: ' + one);
-  const three = at(2000);
-  assert.ok(three > 0 && three < .06, 'at 3 s: ' + three);
- });
-
- test('the fade is labelled a design choice; the DMG circuit and the LED are cited', () => {
-  assert.match(P.power_led.basis, /design choice/);
-  assert.match(P.power_led.ref, /Gekkio\/gb-schematics/);
-  assert.match(P.power_led.circuit.led.part, /L-934LID/);
-  assert.deepEqual([P.power_led.circuit.resistor_ohm, P.power_led.circuit.zener_V], [1000, 3.6]);
+ test('the frame is not drawn on the GPU and does not follow the screen\'s light', () => {
+  const lens = read('optics/lens.js'), mount = read('app/lens-mount.js');
+  assert.doesNotMatch(lens, /createLensFrame|createGPU|glare|scratch/i);
+  assert.doesNotMatch(mount, /setLighting|setCondition|canvas'\)/);
  });
 });
 

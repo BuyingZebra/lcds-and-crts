@@ -57,31 +57,22 @@ The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-di
 
 **Art-directed shadows on even lighting (an artistic choice, v0.52.0).** The room light's controls are set for the shadows they cast: *Shadow direction* (where they fall; the lamp sits opposite), *Frame inset* (v0.55.0: how far the image sits below the black frame, 0.5–6 mm, default the 1.0 mm lens gap, assumed; it lengthens the frame's shadow and darkens the room light near the frame, and leaves the pixels' shadows alone; it replaced *Shadow depth*, which tilted the lamp: the lamp now stays at 19°, so each shape's shadow keeps the one length, about 0.28 mm, that the fixed rear glass gives it) and *Shadow softness* (the lamp's size, 0.5–30° since v0.55.0: wider is the room light's job; since v0.54.0 the lamp is a disc of light, as a sun light's Angle in Cycles; each direction across it casts its own sharp shadow through the glass and past the frame, up to 64 directions, as many as the shadows' spread in pixels needs, and their average is the soft shadow: a solid core with a fade on the side away from the light. It replaced a Gaussian blur, which spread the shadow toward the light as well). The lights are laid out as in a 3D program (v0.53.0): the lamp (a sun or distant light) has *Lamp brightness* and the three shadow controls, and the *Room light* (its bounces off walls and ceiling: a world or skydome light) has a brightness only, because it has no shape; so *Shadow softness* is the only softness control. Lamp 65 % plus room light 35 % shows the measured colours. The room light never goes below 10 % (assumed: no real room is black, so no shadow is either; no measured minimum was found). Both appear on the reflective screens only; the CRT makes its own light. The lighting stays even: a real slanted lamp would also dim the screen by the cosine law (95 % at the default 19°, 26 % at 75°); here it does not (`lighting.even`, `optics/room.js slantLight`). Everything else stays physical: every shadow, the reflector's and the frame's, comes from the one lamp ray through the real glass, so they fall the same way, only ever darken, and soften as they lengthen. With `even` off the cosine law returns.
 
-**Lens print and power light.** Both DMG-01 screens sit under a printed lens (`optics/lens.js`, `app/lens-mount.js`), drawn on a canvas of its own over the screen's, as the print lies over the LCD. The print is fitted around whichever panel it frames: the vector screen's own 48 × 92 mm panel, and the real 47 × 43 mm dots on the cell screen.
+**The frame (presentation, v0.57.0).** Both DMG-01 screens sit in a frame shaped after the DMG-01's printed lens (`optics/lens.js` for its millimetres, `app/lens-mount.js` to place it). The page is there to show off the screen, so the frame is part of the page, not part of the simulation: it is drawn like the page's cards, in the page's dark (`--dark`, the colour of the selected buttons and switches), with the cards' edge, bevel highlight and drop shadow. The cards and the frame take these from one set of CSS values (`--card-border`, `--card-bevel`, `--card-drop` in `index.html`), so a change to the cards' look changes the frame's too. The cards have no gradient, so neither does the frame. The screen's lighting, glare and lens scratches belong to the screen only and never touch the frame. One physical link stays: the frame's height above the LCD (*Frame inset*) casts the frame's shadow on the screen, which the screen's renderer draws. The frame is plain page markup: it no longer takes a WebGL canvas of its own. v0.57.0 removed the power light, its POWER label and its circuit, along with the frame's GPU drawing (glare, scratches, studio-lit bevel). The *Power* switch still switches the LCD's drive off and on.
 
 | | Value | Status |
 |---|---|---|
-| Print | Black (as on the coloured models; grey DMGs print grey-slate), four equal 3 mm corners, no stripes | A design choice, after the real lens |
-| Main screen | Borders 7 mm left and right, 4 mm top and bottom; the power light in the left border with a printed POWER label | Design choice (the real DMG prints BATTERY there) |
-| Info tab | Borders 4 mm all round; no light (the cell screen has no power switch) | Design choice |
+| Shape | 3 mm corners; main screen 10 mm borders left and right, 5 mm top and bottom, and a 9 mm bottom-right corner; Info tab 4 mm all round | Design choice, after the real lens |
+| Look | The page's cards: `--card-border`, `--card-bevel`, `--card-drop`, filled with `--dark` | Presentation |
 | Real lens (reference) | 75 × 57 mm with a 47.6 × 43.8 mm window, 13.7 mm from the left, 7.2 mm from the top, one 13.8 mm corner | Measured from an owner's photo of a real DMG; a glass replacement lens is listed at 75 × 57 mm |
 | Undriven strip | The window is 0.3 mm wider each side and 0.4 mm taller top and bottom than the dots: LCD with no electrodes, resting in the LCD-disabled colour | From the second-hand 47.6 × 43.8 mm window around Nintendo's 47 × 43 mm; the photo shows a wider strip on the left, not modelled |
-| Ink | Diffuse reflectance 0.04, under the lens front's Fresnel reflection | Assumed (typical black ink) |
-| Power light | 3 mm red LED, centred in the left border, 14.5 mm below the window's top (as on the real lens) | Position from the photo; size assumed |
 
-**Presentation (v0.56.0, the owner's choice).** The print is presentation, not the subject: it keeps one exposure whatever Lamp brightness and Room light say, so only the screen and the power light answer the room (the light's red dome and its shine follow Lamp brightness and Room light; its own glow does not). A small bevel (0.35 mm) rounds the window's edge and the print's outer edge, lit by a fixed studio light from the top left like the page's cards: not physics (the real print is a flat sticker), a cue of depth. The power light sits in its hole as deep as Frame inset puts the image below the print (1.0 mm by default, as before), so a deeper inset shows it further down; its dome's edge is now smoothed over a pixel like every other edge (it was a hard edge, and aliased).
-
-The frame's canvas is transparent in premultiplied alpha, which every browser composites the same way: with straight alpha, Safari left a light line along the frame's soft edges.
-
-The light's circuit, traced by Gekkio ([gb-schematics](https://github.com/Gekkio/gb-schematics), DMG-LCD-06): switched battery rail → 1 kΩ → 3.6 V zener → LED. The zener makes it a battery gauge: it glows only above about 5.3 V and dims as the batteries run down. Switched off, the rail's capacitors (100 µF on the CPU board, plus about 43 µF on the power converter, assumed on its input) are drained by the console's own load (about 70 mA, assumed from the quoted battery life) below that threshold in about 1.4 ms, so the light goes out within a frame while the screen fades as the crystal relaxes. The **Power** switch stands for the console's power switch: the LCD loses its drive and the light goes out.
-
-The glare and the scratches use one eye, one light and one set of scratches across the whole lens, so they run on across the window's edge. The window is brighter in glare than the print: there the light mirrors off the lens back and the LCD too.
+The screen's glare and scratches use one eye, one light and one set of scratches across the whole lens; only the window shows them now.
 
 **Vector input.** Any SVG in, behaviour and colour out. Every paint must be one of the greys 255, 170, 85 or 0 at full opacity; each is looked up to its drive level, never rounded. Anything else (another grey, a colour, a gradient, partial opacity, text not converted to outlines, `<use>`, clipping, masks, dashes) is refused with the reasons shown. Shapes are drawn on the GPU at up to 4 × 4 points per screen pixel; every point keeps its own 16-bit crystal state, so a moving edge leaves each point its own history. One ion charge per pixel.
 
 ## The original panel (Info tab)
 
-`screens/dmg-01-cells/` and `app/cells.js`. The same DMG-01 panel model (`panels/dmg-01/`), under the same lens, print and power light as the DMG-01 LCD screen, laid out as the real panel was:
+`screens/dmg-01-cells/` and `app/cells.js`. The same DMG-01 panel model (`panels/dmg-01/`), under the same lens and frame as the DMG-01 LCD screen, laid out as the real panel was:
 
 | | Value | Status |
 |---|---|---|
@@ -133,7 +124,7 @@ index.html, sw.js, manifest.webmanifest   the page and its offline worker
 app/        the app: screens on offer, defaults, controls, Info tab, cell view, lens mount, diagnostics
 panels/     each physical panel's data and physics, shared by its screens (dmg-01/)
 screens/    each screen's renderer: dmg-01-lcd/, dmg-01-cells/, crt/ (+ contract.js)
-optics/     the room: light direction, glare, bezel shadow, lens scratches, the lens print and power light, colour stripes
+optics/     the room: light direction, glare, bezel shadow, lens scratches, the lens print's shape, colour stripes
 vector/     SVG in, exact geometry, GPU drawing
 gpu/        WebGL2 plumbing and shared GLSL
 content/    the test cards and how they are placed

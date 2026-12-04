@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="lcds-and-crts-version" content="0.56.1">
+<meta name="lcds-and-crts-version" content="0.57.0">
 <meta name="theme-color" content="#e8e3da">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -24,6 +24,8 @@
  --bg:#e8e3da;--card:#efebe4;--card-edge:#d5cfc4;--well:#e2ddd3;
  --ink:#2a2927;--muted:#6f6b64;--line:#c9c2b6;
  --dark:#3a3936;--dark-ink:#f3efe8;
+ /* The cards' look, shared with the screen's frame (.lens-mount) so the page stays one style */
+ --card-border:1.5px solid var(--card-edge);--card-bevel:inset 0 1px 0 #fff8;--card-drop:0 6px 18px #5a4a3214;
  --red:#cf4a2c;--orange:#e5892b;--stone:#b5aea2;
  --mono:"Page Mono",monospace;
  --sans:"Page Sans",sans-serif;
@@ -59,8 +61,8 @@ a{color:var(--red)}
 .family button{min-height:44px;font-size:14px;font-weight:700;letter-spacing:.22em}
 
 /* ---------- Cards ---------- */
-.card{background:var(--card);border:1.5px solid var(--card-edge);border-radius:18px;padding:16px;
- box-shadow:0 1px 0 #fff8 inset,0 6px 18px #5a4a3214}
+.card{background:var(--card);border:var(--card-border);border-radius:18px;padding:16px;
+ box-shadow:var(--card-bevel),var(--card-drop)}
 .card+.card{margin-top:12px}
 .card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
 .card-head h2{margin:0;font-size:30px;line-height:1;font-weight:800;letter-spacing:.06em;position:relative;padding-bottom:8px}
@@ -86,16 +88,14 @@ body.crt #stage.framed{background:none}
 body.crt #bezel{padding:14px;border-radius:22px;background:linear-gradient(160deg,#4a4744,#252321 70%);
  box-shadow:inset 0 1px 0 #ffffff26,inset 0 0 0 2px #0006,calc(var(--shadow-x,0)*6px) calc(var(--shadow-y,1)*6px) 14px #0004}
 body.crt #panel{border-radius:8px;box-shadow:0 0 0 2px #000a}
-/* A screen under a printed lens (app/lens-mount.js): the frame's canvas, the screen's canvas over its window */
-.lens-mount{position:relative;line-height:0}
-.lens-frame{display:block;position:relative;z-index:1;pointer-events:none}
+/* A screen in its frame (app/lens-mount.js): the frame is a card in the page's dark, with the cards'
+   edge, bevel highlight and drop shadow (the --card-* values); the screen's canvas sits in its window.
+   app/lens-mount.js sets the size and the corners. Presentation only: the screen's light never touches it. */
+.lens-mount{position:relative;line-height:0;background:var(--dark);box-shadow:var(--card-drop)}
+.lens-mount::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;border:var(--card-border);box-shadow:var(--card-bevel);pointer-events:none}
 /* Under a lens the print is the frame: no case around it */
 #bezel:has(.lens-mount){padding:0;background:none;box-shadow:none;border-radius:0}
-.lens-label{position:absolute;z-index:2;transform:translateX(-50%);font-family:"Page Mono",monospace;font-weight:700;line-height:1;letter-spacing:.08em;color:#d9d4ca;opacity:.82;pointer-events:none;white-space:nowrap}
 #bezel canvas.lens-screen,.cell-box canvas.lens-screen{position:absolute;border-radius:0;box-shadow:none;margin:0}
-/* The screen's canvas is whole CSS pixels, so it can fall a fraction of a pixel short of the window:
-   an outline in the print's colour fills that sliver (the frame covers the rest) instead of the page showing through */
-.lens-backing{position:absolute;background:#2a2a2a}
 #error{position:absolute;inset:auto 12px 50% 12px;margin:0;padding:12px;border-radius:10px;background:#f6d9d2;color:#6b1d10;line-height:1.4}
 
 /* ---------- Controls ---------- */
@@ -234,8 +234,8 @@ dd{margin:0;font-family:var(--sans);font-size:13.5px;line-height:1.45}
    <div class="field" id="contentField">
     <span class="label" id="contentLabel">Content</span>
     <div class="seg" id="contentPicker" role="group" aria-labelledby="contentLabel">
-     <button type="button" data-content="card" aria-pressed="true">Test card</button>
-     <button type="button" data-content="character" aria-pressed="false">Crystal clear</button>
+     <button type="button" data-content="card" aria-pressed="false">Test card</button>
+     <button type="button" data-content="character" aria-pressed="true">Crystal clear</button>
     </div>
    </div>
    <div class="controls-head">

@@ -109,6 +109,8 @@ describe('Defaults',async()=>{
  const {applyDefaults,CELL_KNOBS_FROM}=await import('../app/cells.js');
 
  test('frozen: a visitor\'s settings cannot change them',()=>{
+  assert.equal(DEFAULTS.content,'character','the Crystal Clear card first');
+  assert.match(read('index.html'),/data-content="character" aria-pressed="true"/);
   assert.ok(Object.isFrozen(DEFAULTS)&&Object.isFrozen(DEFAULTS.room.lighting)&&Object.isFrozen(DEFAULTS.knobs['dmg-01-lcd']));
  });
  test('the owner\'s room: a 15° lamp 19° from the top left, 35% diffuse bounces, 25 °C, lens in the box',()=>{

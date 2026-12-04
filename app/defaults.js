@@ -15,6 +15,9 @@
 const freeze = o => { for (const v of Object.values(o)) if (v && typeof v === 'object') freeze(v); return Object.freeze(o); };
 
 export const DEFAULTS = freeze({
+ /** The content the vector screen starts with (app/main.js CARD_FILES): the Crystal Clear card (owner, v0.57.0). */
+ content: 'character',
+
  /** The room: shared by every screen. */
  room: {
   // Room light: a lamp at the top left, tilted 19 degrees from straight on

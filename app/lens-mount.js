@@ -1,16 +1,18 @@
 /* A screen under a printed lens, on the page: the screen's canvas in the lens
- * window, with the lens frame's canvas laid over it (clear in the window), as
- * the print lies over the LCD.
+ * window, inside a frame.
  *
- * The frame (optics/lens.js) and the screen share one scale (CSS pixels per
- * millimetre), one room light, one lens condition and one set of scratches, so
- * the glare and the scratches run on across the window's edge. The power light
- * follows the screen's power switch through its circuit (createPowerLight).
+ * The frame is presentation, not physics (v0.57.0): the holder element itself,
+ * styled by the page like its cards (index.html .lens-mount: the same edge,
+ * bevel highlight and drop shadow, in the page's dark), with the lens print's
+ * shape (optics/lens.js: borders and corners in millimetres). The screen's
+ * lighting, glare and scratches are the screen's only; the frame does not
+ * follow them. The frame's shadow on the screen is the screen's own (its
+ * renderer, from the Frame inset), and is kept.
  *
  * Used by the stage (the DMG-01 LCD screen) and the Info tab's cell screen, so
  * both have the same frame. */
 
-import {lensGeometry, createLensFrame, createPowerLight} from '../optics/lens.js';
+import {lensGeometry} from '../optics/lens.js';
 
 /** Renderer options for a screen under this profile's lens, around a panel of
  * activeMm (default the profile's own dots): its canvas is the window. */
@@ -30,77 +32,40 @@ export function onWindow(scene, profile, activeMm) {
 }
 
 /**
- * @param {HTMLElement} holder  the element the lens goes in (position: relative is set)
+ * @param {HTMLElement} holder  the element that becomes the frame (class lens-mount)
  * @param {HTMLCanvasElement} screenCanvas  the screen's canvas, placed in the window
  * @param {number[]} [activeMm]  the panel it frames (default the profile's own dots)
  * @param {'screen'|'info'} [style]  the frame style (profile.lens.print.frames)
  */
 export function createLensMount(holder, screenCanvas, profile, activeMm, style = 'screen') {
  const g = lensGeometry(profile, activeMm, style);
- const frameCanvas = document.createElement('canvas');
- frameCanvas.className = 'lens-frame';
- frameCanvas.setAttribute('aria-hidden', 'true');
+ // The screen's canvas is whole CSS pixels and can fall a sliver short of the window:
+ // the frame's own background fills it, so the page never shows there.
  holder.classList.add('lens-mount');
- // A dark backing under the window, a pixel larger all round: the screen's canvas is
- // whole CSS pixels and can fall short of the window, and the page must never show there.
- const backing = Object.assign(document.createElement('div'), {className: 'lens-backing'});
- holder.prepend(backing);
- holder.append(frameCanvas);
  screenCanvas.classList.add('lens-screen');
- const frame = createLensFrame(frameCanvas, profile, activeMm, style);
- // The power light's printed label: page text over the frame, sized in lens mm.
- const label = g.led?.label ? Object.assign(document.createElement('span'), {className: 'lens-label', textContent: g.led.label}) : null;
- if (label) { label.setAttribute('aria-hidden', 'true'); holder.append(label); }
- const light = createPowerLight(profile);
- let last = null, seen = '';
 
- /** Fit the lens in cssWidth x cssHeight; the screen is resized to the window by resizeScreen(w, h, dpr). */
+ /** Fit the frame in cssWidth x cssHeight; the screen is resized to the window by resizeScreen(w, h, dpr). */
  function fit(cssWidth, cssHeight, dpr, resizeScreen) {
-  const out = frame.resize(cssWidth, cssHeight, dpr);
-  const k = out.width / g.print.w;                     // CSS pixels per mm
-  holder.style.width = out.width + 'px';
-  holder.style.height = out.height + 'px';
+  const scale = Math.max(1e-6, Math.min(cssWidth / g.print.w, cssHeight / g.print.h));
+  const width = Math.max(1, Math.floor(g.print.w * scale)), height = Math.max(1, Math.floor(g.print.h * scale));
+  const k = width / g.print.w;                         // CSS pixels per mm
+  holder.style.width = width + 'px';
+  holder.style.height = height + 'px';
+  // The print's corners (top left, top right, bottom right, bottom left), in CSS pixels.
+  holder.style.borderRadius = g.cornersMm.map(r => (r * k).toFixed(2) + 'px').join(' ');
   resizeScreen(g.window.w * k, g.window.h * k, dpr);
   screenCanvas.style.left = Math.round(g.window.x * k) + 'px';
   screenCanvas.style.top = Math.round(g.window.y * k) + 'px';
-  const x0 = Math.floor(g.window.x * k) - 1, y0 = Math.floor(g.window.y * k) - 1;
-  Object.assign(backing.style, {left: x0 + 'px', top: y0 + 'px',
-   width: (Math.ceil((g.window.x + g.window.w) * k) + 1 - x0) + 'px', height: (Math.ceil((g.window.y + g.window.h) * k) + 1 - y0) + 'px'});
-  if (label) {
-   // Centred under the light, 1.6 mm tall (assumed print size).
-   label.style.left = (g.led.x * k).toFixed(1) + 'px';
-   label.style.top = ((g.led.y + g.led.d / 2 + 1.2) * k).toFixed(1) + 'px';
-   label.style.fontSize = (1.6 * k).toFixed(1) + 'px';
-  }
-  return out;
- }
-
- /** Follow the screen's room, lens and power; redraw the frame if anything it shows changed. */
- function sync(renderer, now = performance.now()) {
-  const dt = last === null ? 0 : now - last;
-  last = now;
-  const state = JSON.stringify([renderer.lighting, renderer.viewing, renderer.condition, renderer.bezelLipMm]);
-  if (state !== seen) {
-   seen = state;
-   frame.setLighting(renderer.lighting);
-   frame.setViewing(renderer.viewing);
-   frame.setCondition(renderer.condition);
-   frame.setInset(renderer.bezelLipMm);
-  }
-  frame.setLight(light.update(dt, renderer.power));
-  frame.frame();
+  return {width, height, pxPerMm: k * (dpr || 1)};
  }
 
  return Object.freeze({
-  geometry: g, fit, sync,
-  get light() { return light.level; },
+  geometry: g, fit,
+  /** Nothing to follow: the frame does not change with the screen's room, lens or power. */
+  sync() {},
   dispose() {
-   frame.dispose();
-   frameCanvas.remove();
-   backing.remove();
-   label?.remove();
    holder.classList.remove('lens-mount');
-   holder.style.width = holder.style.height = '';
+   holder.style.width = holder.style.height = holder.style.borderRadius = '';
    screenCanvas.classList.remove('lens-screen');
    screenCanvas.style.left = screenCanvas.style.top = '';
   }

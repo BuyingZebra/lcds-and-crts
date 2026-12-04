@@ -198,7 +198,7 @@ export function createControls(el, currentRenderer) {
    ...control, value: knobs[control.key],
    onInput: v => { knobs[control.key] = v; control.apply(currentRenderer(), v); }
   })));
-  if (def.powerSwitch) el.device.append(toggle(() => settings.power, on => on ? 'Power on' : 'Power off · the panel relaxes, the light goes out',
+  if (def.powerSwitch) el.device.append(toggle(() => settings.power, on => on ? 'Power on' : 'Power off · the panel relaxes',
    () => { settings.power = !settings.power; currentRenderer().setPower(settings.power); }));
   el.deviceNote.textContent = def.deviceNote(profile);
 

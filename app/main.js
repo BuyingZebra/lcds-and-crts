@@ -25,7 +25,7 @@ async function loadCards() {
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.56.1';
+export const APP_VERSION = '0.57.0';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -168,6 +168,8 @@ $('reset').addEventListener('click', () => {
  controls.show(shown.screen, shown.profile);
 });
 
+// The picker shows what the stage starts with (app/defaults.js DEFAULTS.content).
+if (stage) for (const button of document.querySelectorAll('[data-content]')) button.setAttribute('aria-pressed', String(button.dataset.content === stage.content));
 for (const button of document.querySelectorAll('[data-content]')) button.addEventListener('click', () => {
  stage.showContent(button.dataset.content);
  for (const other of document.querySelectorAll('[data-content]')) other.setAttribute('aria-pressed', String(other === button));

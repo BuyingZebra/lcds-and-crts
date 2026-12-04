@@ -39,7 +39,7 @@ export const panel = Object.freeze({
  /** The Frame inset setting: the frame's height above the LCD (renderer.setInset). */
  frameInset: P => ({min: .5, max: 6, initial: P.lens?.gap_mm ?? 1}),
  conditionSwitch: true,           // the lens: in the box, or used (scratches)
- powerSwitch: true,               // the power switch: the LCD loses its drive and the power light goes out
+ powerSwitch: true,               // the power switch: the LCD loses its drive
  lightNote: 'Light at an angle crosses the crystal at one point on the way in and another on the way out, so each shape casts a shadow away from the light. '
   + 'The frame casts a shadow across the gap under the lens the same way. Two lights, as in a 3D program: the lamp casts the shadows '
   + 'from a fixed angle, so each shape\'s shadow keeps the one length the glass gives it; set its direction and size here, and the frame\'s shadow with Frame inset '
@@ -113,21 +113,14 @@ export const panel = Object.freeze({
     + '. The bounces light the inside of every shadow, and the frame hides part of their sky near its edge '
     + '(exact form factor through the window: half at the edge, a quarter in a corner). Assumed: the bounces\' share (default 35%, a room lit by one lamp is typically 30–50%), '
     + 'and that the measured colours were lit straight on. Approximated: the bounces\' spread through the glass as a Gaussian, and the glass under the frame as an equivalent height of air'],
-   ...(P.lens.print ? [['Lens print (a design choice, after the real lens)', 'black print fitted around the panel, '
-    + P.lens.print.corner_mm + ' mm corners: on the main screen ' + P.lens.print.frames.screen.borders_mm[0] + ' mm borders left and right and '
-    + P.lens.print.frames.screen.borders_mm[1] + ' mm top and bottom, a ' + (P.lens.print.frames.screen.bottom_right_corner_mm ?? P.lens.print.corner_mm)
-    + ' mm bottom-right corner (the real lens has one large corner there), and the power light; here four equal corners and ' + P.lens.print.frames.info.borders_mm[0] + ' mm all round. '
-    + 'The real lens is wider (' + P.lens.print.photo.size_mm.join(' × ') + ' mm with a ' + P.lens.print.photo.window_mm.join(' × ')
-    + ' mm window, measured from a photo). The window is a little larger than the dots, so a thin strip of LCD '
+   ...(P.lens.print ? [['Frame (presentation, not physics)', 'the frame is drawn like the page\'s cards, in the page\'s dark, with the same edge, bevel highlight and drop shadow, '
+    + 'so the screen sits in the page as one piece. The screen\'s light, glare and scratches are the screen\'s only and never touch the frame. '
+    + 'Its shape follows the real lens print loosely: ' + P.lens.print.corner_mm + ' mm corners; on the main screen ' + P.lens.print.frames.screen.borders_mm[0] + ' mm borders left and right, '
+    + P.lens.print.frames.screen.borders_mm[1] + ' mm top and bottom and a ' + (P.lens.print.frames.screen.bottom_right_corner_mm ?? P.lens.print.corner_mm)
+    + ' mm bottom-right corner (the real lens has one large corner there); here ' + P.lens.print.frames.info.borders_mm[0] + ' mm all round. '
+    + 'Its height above the LCD (Frame inset) is physics: it casts the frame\'s shadow on the screen. '
+    + 'The window is a little larger than the dots, so a thin strip of LCD '
     + 'with no electrodes (' + P.lens.print.strip_mm.join(' × ') + ' mm) shows around them in the LCD-disabled colour, darker where the frame shades it']] : []),
-   ...(P.power_led ? [['Power light (the DMG\'s circuit, with a fade added from real parts)', 'battery rail → ' + P.power_led.circuit.resistor_ohm / 1000 + ' kΩ → '
-    + P.power_led.circuit.zener_V + ' V zener → red LED, traced by Gekkio (DMG-LCD-06): it glows only above about '
-    + (P.power_led.circuit.zener_V + P.power_led.circuit.led.forward_V * .9).toFixed(1) + ' V, so on a real DMG it dims as the batteries run down. '
-    + 'A real DMG\'s light snaps off: the console drains the rail\'s capacitors in about 1.4 ms. Here a ' + P.power_led.circuit.fade.capacitor_uF + ' µF capacitor fed through '
-    + P.power_led.circuit.fade.feed_ohm + ' Ω holds the light\'s branch, so it swells on in about 0.2 s and fades out over about a second (a design choice built from real parts, not the DMG\'s circuit). '
-    + 'LED: ' + P.power_led.circuit.led.part + ', ' + P.power_led.circuit.led.forward_V + ' V at ' + P.power_led.circuit.led.at_mA + ' mA, '
-    + P.power_led.circuit.led.dominant_nm + ' nm (datasheet); its voltage at low current follows the diode law (ideality ' + P.power_led.circuit.led.ideality + ', assumed), giving the dim tail. '
-    + 'It sits ' + P.power_led.depth_mm + ' mm below the print in its hole (assumed)']] : []),
    ['Limits', P.limitations[0]]
   ];
  }
