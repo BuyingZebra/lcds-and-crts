@@ -3,10 +3,10 @@
  * It has no controls. Its room and knobs are app/defaults.js, read when it
  * starts, never the visitor's settings: moving a control on the DMG-01 LCD
  * screen changes nothing here, while a default improved in app/defaults.js
- * reaches both screens. It shows a reconstructed Pokémon Red/Blue battle framebuffer. */
+ * reaches both screens. It shows a native Super Mario Land 2 attract loop. */
 
 import {createRenderer} from '../screens/dmg-01-cells/index.js';
-import {pokemonBattleLevels} from '../content/pokemon-battle.js';
+import {marioLevels} from '../content/mario-attract.js';
 import {DEFAULTS} from './defaults.js';
 import {lensRendererOptions, createLensMount} from './lens-mount.js';
 
@@ -35,7 +35,7 @@ export function createCellView(canvas, profile) {
  holder.append(canvas);
  const renderer = createRenderer(canvas, {profile, ...lensRendererOptions(profile, undefined, 'info')});
  applyDefaults(renderer, profile);
- renderer.setLevels(pokemonBattleLevels());
+ renderer.setLevels(marioLevels(0));
  const mount = createLensMount(holder, canvas, profile, undefined, 'info');
  let running = false;
 
@@ -48,8 +48,8 @@ export function createCellView(canvas, profile) {
 
  function tick(now) {
   if (!running) return;
-  // Continue advancing the physical model; the source frame stays fixed.
-  renderer.frame(now);
+  // Advance a new native source frame at each simulated LCD refresh.
+  renderer.frame(now, marioLevels);
   mount.sync(renderer, now);
   requestAnimationFrame(tick);
  }

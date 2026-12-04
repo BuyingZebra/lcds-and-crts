@@ -141,6 +141,11 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
  }
 
  /** The drive levels as a texture: r = level / 3, so the shared update reads them exactly. */
+ function setLevels(next) {
+  if (next.length !== levels.length) throw new RangeError('Expected ' + levels.length + ' cells, got ' + next.length);
+  for (let i = 0; i < next.length; i++) if (next[i] !== levels[i]) { levels = Uint8Array.from(next); levelsDirty = true; break; }
+ }
+
  function uploadLevels() {
   const {cols, rows} = geometry, px = new Uint8Array(cols * rows * 4);
   for (let i = 0; i < levels.length; i++) px[i * 4] = Math.round(levels[i] * 255 / 3);
@@ -181,7 +186,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
  // Frame
  // ===========================================================================
 
- function frame(now = performance.now()) {
+ function frame(now = performance.now(), sourceAtTick = null) {
   if (gpu.lost || !res || !surface.W) return;
   const {W, H, pxPerMm} = surface;
   const dt = last === null ? 0 : clamp(now - last, 0, 100);
@@ -191,17 +196,24 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
   phase += dt * profile.panel.refresh_hz / 1000;
   const steps = Math.min(MAX_STEPS_PER_FRAME, Math.floor(phase));
   phase = Math.min(phase - steps, 1);
-  if (levelsDirty) uploadLevels();
+  // Static callers retain the original batched update; live content gets one drive frame per tick.
+  if (!sourceAtTick && levelsDirty) uploadLevels();
 
   // ---- 1. Director and ions, in whole DMG frames, at every cell (the shared update)
   gpu.section('crystal');
-  if (steps > 0 || init) {
+  const batches = sourceAtTick ? (init === 1 ? 1 : Math.max(init ? 1 : 0, steps)) : (steps > 0 || init ? 1 : 0);
+  for (let batch = 0; batch < batches; batch++) {
+   const tickSteps = sourceAtTick ? Math.min(1, steps) : steps;
+   if (sourceAtTick) {
+    setLevels(sourceAtTick(init === 1 ? dmgFrame : (dmgFrame + tickSteps) >>> 0));
+    if (levelsDirty) uploadLevels();
+   }
    const from = res.states[current], to = res.states[1 - current], R = profile.retention;
    gpu.draw(res.update, to.fb, [geometry.cols, geometry.rows], p => {
     gpu.bind(p, 0, 'uContent', res.content);
     gpu.bind(p, 1, 'uState', from.tex);
     bindTables(p);
-    gl.uniform1i(p.u('uSteps'), init === 1 ? 0 : steps);
+    gl.uniform1i(p.u('uSteps'), init === 1 ? 0 : tickSteps);
     gl.uniform1i(p.u('uInit'), init);
     gl.uniform1i(p.u('uIndexInput'), 1);
     gl.uniform1f(p.u('uTscale'), temperatureScale(profile, celsius));
@@ -212,10 +224,10 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
     gl.uniform1f(p.u('uRelease'), res.fmt.retention ? R.release_per_frame : 0);
     gl.uniform1f(p.u('uSticking'), stickingVolts(profile) * R.sticking_optical_gain);
     gpu.bind(p, 11, 'uMetaQ', res.metaQ);
-    gl.uniform1f(p.u('uMetaP'), init !== 1 && steps > 0 && power ? metastableChance(profile, celsius, steps) : 0);
+    gl.uniform1f(p.u('uMetaP'), init !== 1 && tickSteps > 0 && power ? metastableChance(profile, celsius, tickSteps) : 0);
     gl.uniform1ui(p.u('uFrame'), dmgFrame);
    });
-   const n = init === 1 ? 0 : steps, k = powerFactor(profile, celsius, power);
+   const n = init === 1 ? 0 : tickSteps, k = powerFactor(profile, celsius, power);
    dmgFrame = (dmgFrame + n) >>> 0;
    if (init === 1) unpowered = power ? 0 : 1;
    else if (init === 2 && power) unpowered = 0;
@@ -367,10 +379,7 @@ export function createRenderer(canvas, {profile: initialProfile, maxPixels = 2e6
    if (res && !gpu.lost) setup();
   },
   /** Drive level (0 white … 3 black) of every cell, row by row from the top left. */
-  setLevels(next) {
-   if (next.length !== levels.length) throw new RangeError('Expected ' + levels.length + ' cells, got ' + next.length);
-   for (let i = 0; i < next.length; i++) if (next[i] !== levels[i]) { levels = Uint8Array.from(next); levelsDirty = true; break; }
-  },
+  setLevels,
   timings: gpu.takeTimings,
 
   get lighting() { return {...lighting}; },

@@ -8,7 +8,7 @@ Physically based simulations of real screens, moving toward a professional produ
 
 - **DMG-01 LCD screen**: the DMG-01 panel fed vector shapes (`screens/dmg-01-lcd/`). Current focus.
 - **P39 Phosphor CRT screen**: the IBM 5151 with P39 (`screens/crt/`, profile `crt-5151-p39`). Gets the same attention once the DMG-01 work is done.
-- **The original panel** on the DMG-01 Info tab (`screens/dmg-01-cells/`, `app/cells.js`): the same panel physics on the real 160 × 144 cells, to show visitors the authentic cell screen and our understanding. Not a side-by-side comparison. No controls; it runs under `app/defaults.js` only. Content: a reconstructed Pokémon Red/Blue battle frame from original assets, delivered as native drive levels through `content/pokemon-battle.js` (v0.58.2).
+- **The original panel** on the DMG-01 Info tab (`screens/dmg-01-cells/`, `app/cells.js`): the same panel physics on the real 160 × 144 cells, to show visitors the authentic cell screen and our understanding. Not a side-by-side comparison. No controls; it runs under `app/defaults.js` only. Content: a scripted Super Mario Land 2 attract loop in `content/mario-attract.js` (v0.58.3), with original tiles, sprite mappings and motion tables. The Pokémon frame remains available in `content/pokemon-battle.js`. Each simulated LCD refresh receives its own source frame; the physical passes remain unchanged.
 
 ## Structure the owner chose
 

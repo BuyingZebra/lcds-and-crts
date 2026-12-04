@@ -34,7 +34,7 @@ export function createInfo(el) {
    + (g.pitchMm[0] * 1000).toFixed(0) + ' × ' + (g.pitchMm[1] * 1000).toFixed(0) + ' µm apart, each an aperture '
    + Math.round(g.fill * 100) + '% of the pitch across (derived from an idealised drawing), with unpowered gaps between them. '
    + 'Same crystal, colours, response and optics as the screen above, under the default settings; no controls. '
-   + 'A reconstructed Pokémon Red/Blue battle screen drives the cells directly using original game graphics.';
+   + 'A scripted Super Mario Land 2 attract loop drives the cells with original tiles and movement tables; the level and HUD are reconstructed.';
   if (open) cellView.start();
  }
 

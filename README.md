@@ -28,7 +28,7 @@ Both screens show the same vector **test card** (`content/test-card.svg`, made b
 
 - The DMG-01 LCD screen draws the shapes directly on the GPU (`vector/`).
 - The P39 screen takes a picture, as its TTL video did: the card is painted in its four greys on a canvas (`content/scenes.js paintScene`) and read back as the monitor's four signal levels.
-- The cell screen shows a reconstructed Pokémon Red/Blue battle frame: original sprites, bitmap font and HUD tiles from [pret/pokered](https://github.com/pret/pokered), supplied as 160 × 144 native drive indices (v0.58.2).
+- The cell screen runs a scripted Super Mario Land 2 attract loop (v0.58.3) using original 2BPP graphics, sprite mappings and movement tables from [froggestspirit/marioland2](https://github.com/froggestspirit/marioland2). The level strip, HUD and camera/collision logic are simplified reconstructions; each simulated LCD refresh receives a native 160 × 144 drive frame. The Pokémon reference remains in `content/pokemon-battle.js`.
 
 ## DMG-01 LCD screen
 
