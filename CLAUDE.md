@@ -8,7 +8,7 @@ Physically based simulations of real screens, moving toward a professional produ
 
 - **DMG-01 LCD screen**: the DMG-01 panel fed vector shapes (`screens/dmg-01-lcd/`). Current focus.
 - **P39 Phosphor CRT screen**: the IBM 5151 with P39 (`screens/crt/`, profile `crt-5151-p39`). Gets the same attention once the DMG-01 work is done.
-- **The original panel** on the DMG-01 Info tab (`screens/dmg-01-cells/`, `app/cells.js`): the same panel physics on the real 160 × 144 cells, to show visitors the authentic cell screen and our understanding. Not a side-by-side comparison. No controls; it runs under `app/defaults.js` only. Content: a blinking square until the owner hand-draws authentic art for the cells.
+- **The original panel** on the DMG-01 Info tab (`screens/dmg-01-cells/`, `app/cells.js`): the same panel physics on the real 160 × 144 cells, to show visitors the authentic cell screen and our understanding. Not a side-by-side comparison. No controls; it runs under `app/defaults.js` only. Content: a reconstructed Pokémon Red/Blue battle frame from original assets, delivered as native drive levels through `content/pokemon-battle.js` (v0.58.2).
 
 ## Structure the owner chose
 
@@ -51,7 +51,7 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 
 0. Next change (owner, 2026-12-03): the Simulation group holds only Running and Reset settings; fold them into one row under the controls, with no Simulation heading.
 1. Cell screen research: row-by-row scan timing (include only if visible), cell edge sharpness through glass and lens, and the aperture fill (0.875 is from an idealised drawing; the darkest shades' red cannot balance at that fill, which hints it is too small).
-2. Hand-made authentic art for the cell screen (owner).
+2. Further native battle content and temporal demonstrations, if requested; keep the cell renderer unchanged.
 3. Identify how the DMG-01 LCD screen differs from the original cell panel.
 4. P39 full treatment, including removing CRT code only the colour tube needed.
 5. A clean content implementation for Tetris or other screens.

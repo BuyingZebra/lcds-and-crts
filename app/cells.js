@@ -3,10 +3,10 @@
  * It has no controls. Its room and knobs are app/defaults.js, read when it
  * starts, never the visitor's settings: moving a control on the DMG-01 LCD
  * screen changes nothing here, while a default improved in app/defaults.js
- * reaches both screens. It shows a blinking square until art is drawn for
- * the cells (screens/dmg-01-cells/model.js blinkingSquare). */
+ * reaches both screens. It shows a reconstructed Pokémon Red/Blue battle framebuffer. */
 
-import {createRenderer, blinkingSquare} from '../screens/dmg-01-cells/index.js';
+import {createRenderer} from '../screens/dmg-01-cells/index.js';
+import {pokemonBattleLevels} from '../content/pokemon-battle.js';
 import {DEFAULTS} from './defaults.js';
 import {lensRendererOptions, createLensMount} from './lens-mount.js';
 
@@ -35,8 +35,9 @@ export function createCellView(canvas, profile) {
  holder.append(canvas);
  const renderer = createRenderer(canvas, {profile, ...lensRendererOptions(profile, undefined, 'info')});
  applyDefaults(renderer, profile);
+ renderer.setLevels(pokemonBattleLevels());
  const mount = createLensMount(holder, canvas, profile, undefined, 'info');
- let start = null, running = false;
+ let running = false;
 
  function fit() {
   if (!box?.clientWidth) return;
@@ -47,9 +48,7 @@ export function createCellView(canvas, profile) {
 
  function tick(now) {
   if (!running) return;
-  start ??= now;
-  // The square starts on, so the first thing seen is a cell switching.
-  renderer.setLevels(blinkingSquare(renderer.geometry, now - start));
+  // Continue advancing the physical model; the source frame stays fixed.
   renderer.frame(now);
   mount.sync(renderer, now);
   requestAnimationFrame(tick);

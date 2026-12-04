@@ -28,7 +28,7 @@ Both screens show the same vector **test card** (`content/test-card.svg`, made b
 
 - The DMG-01 LCD screen draws the shapes directly on the GPU (`vector/`).
 - The P39 screen takes a picture, as its TTL video did: the card is painted in its four greys on a canvas (`content/scenes.js paintScene`) and read back as the monitor's four signal levels.
-- The cell screen shows a blinking square until art is drawn for its 160 × 144 cells.
+- The cell screen shows a reconstructed Pokémon Red/Blue battle frame: original sprites, bitmap font and HUD tiles from [pret/pokered](https://github.com/pret/pokered), supplied as 160 × 144 native drive indices (v0.58.2).
 
 ## DMG-01 LCD screen
 
