@@ -157,3 +157,6 @@ Everything else: copyright BuyingZebra, all rights reserved.
 
 
 v0.58.5: corrected intro ground contact to native row 120 (row 31 of the level), restored the documented Super Mario standing mapping, and reconstructed walk/jump poses using original sprite mapping records. The script includes stationary holds for inspection. HUD remains simplified.
+
+
+v0.58.6: contained fixed-camera scene with two terrain steps, five blocks, three rotating coins, and a Koopa patrol above Mario. No jumping; native horizontal motion only. Blocks, coins and enemy reconstructed from supplied gameplay screenshots, not verified ROM extractions. Optical renderer unchanged.

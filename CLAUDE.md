@@ -63,3 +63,6 @@ nl_offline (https://github.com/BuyingZebra/nl_offline) is the old workbench and 
 
 
 v0.58.5: Super Mario standing OAM from sml2-rs frame-zero regression fixture; related original mapping blobs for walk/jump. Ground at row 120, grounded sprite lowest opaque row at 119. Keep the physical panel unchanged.
+
+
+v0.58.6: contained Mario scene, no jumping, two-step terrain boundary, block-row enemy patrol and rotating coins. Keep fixed camera and physical renderer unchanged; screenshot-derived props are approximations pending original shared tile assets.
