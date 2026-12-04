@@ -166,3 +166,6 @@ v0.58.7: replaces all hand-drawn graphics with original shared graphics banks fr
 
 
 v0.58.8: original BG coin variants $48/$49 now placed on grid-aligned, shade-matched 16×16 background cells. No masking, altered pixels or sprite substitution. The source guard checks all 256 background pixels for each coin. HUD countdown uses the ROM's 48-refresh interval (sTimerTickCounter=$30). Enemy patrol endpoints remain scripted; exact Koopa behavior/palette-state timing has not been cross-checked against a running ROM. Physical renderer unchanged.
+
+
+v0.58.9: extended the original intro map crop to 24 columns (384 native pixels), preserving the left showcase and adding original pipe cap/shaft and raised ground metatiles to the right. Native horizontal directional camera follow adapted from the documented free-scroll path in sml2-rs camera.rs ($0B90/$0BE5, $54A7); custom bounds and scripted input. All scenery and sprites scroll together, HUD is fixed. Original coin variants remain grid-aligned. No LCD changes.

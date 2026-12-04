@@ -72,3 +72,6 @@ v0.58.7: original assets only in Mario scene; shared VRAM bank copies and exact 
 
 
 v0.58.8 authenticity audit: retain original BG coin metatiles $48/$49, choose matching solid-background cells, never treat palette index 0 as transparent for a BG tile. Timer decrement every 48 refreshes, not 60. Keep custom layout and native display unchanged; enemy behavior timing still needs cartridge verification.
+
+
+v0.58.9: world-space scene with 384 px original intro crop, pipe at x272, raised ground at x320, Mario world x75..262, camera directional free-scroll adaptation clamped to composed room, 960-tick loop. Keep native indices, fixed HUD and physical renderer unchanged.

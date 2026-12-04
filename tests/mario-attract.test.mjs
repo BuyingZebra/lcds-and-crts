@@ -7,11 +7,14 @@ test('native four-level deterministic attract frames',()=>{
  assert.deepEqual(a,marioLevels(MARIO_PERIOD));assert.deepEqual(b,marioLevels(120));
  for(let i=0;i<MARIO_PERIOD;i+=17){const f=marioLevels(i);assert.equal(f.length,23040);assert.ok(f.every(n=>n<=3));}
 });
-test('fixed scene, no jumps, independent enemy patrol',()=>{
- assert.equal(marioState(0).x,43);assert.equal(marioState(MARIO_PERIOD-1).x,43);assert.equal(marioState(0).pose,0);
- assert.ok(marioState(120).x>43);assert.notEqual(marioState(0).enemyX,marioState(40).enemyX);
- for(let i=0;i<MARIO_PERIOD;i++){const s=marioState(i);assert.equal(s.y,120);assert.equal(s.ground,true);assert.equal(s.cam,32);assert.ok(s.x>=43&&s.x<=106);assert.ok(s.enemyX>=80&&s.enemyX<=120);}
- assert.deepEqual(marioPoseBottoms(),[19,19,19,19,19,19,19,19]);assert.equal(marioLevelStrip().length,200);
+test('scrolling scene, no jumps, bounded patrol and seamless camera return',()=>{
+ assert.equal(marioState(0).x,75);assert.equal(marioState(MARIO_PERIOD-1).x,75);assert.equal(marioState(0).pose,0);
+ assert.equal(marioState(0).cam,32);assert.equal(marioState(MARIO_PERIOD-1).cam,32);
+ assert.ok(marioState(120).x>75);assert.notEqual(marioState(0).enemyX,marioState(40).enemyX);
+ let maxCam=0,maxX=0;
+ for(let i=0;i<MARIO_PERIOD;i++){const s=marioState(i);assert.equal(s.y,120);assert.equal(s.ground,true);assert.ok(s.cam>=32&&s.cam<=224);assert.ok(s.x>=75&&s.x<=262);assert.ok(s.enemyX>=112&&s.enemyX<=152);assert.ok(s.x-s.cam>=0&&s.x-s.cam<160);maxCam=Math.max(maxCam,s.cam);maxX=Math.max(maxX,s.x);if(i)assert.ok(Math.abs(s.cam-marioState(i-1).cam)<=3);}
+ assert.ok(maxCam>=180);assert.equal(maxX,262);
+ assert.deepEqual(marioPoseBottoms(),[19,19,19,19,19,19,19,19]);assert.equal(marioLevelStrip().length,240);
 });
 
 test('original coin variants have matching background borders and native grid alignment',()=>{
