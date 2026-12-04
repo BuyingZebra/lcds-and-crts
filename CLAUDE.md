@@ -75,3 +75,6 @@ v0.58.8 authenticity audit: retain original BG coin metatiles $48/$49, choose ma
 
 
 v0.58.9: world-space scene with 384 px original intro crop, pipe at x272, raised ground at x320, Mario world x75..262, camera directional free-scroll adaptation clamped to composed room, 960-tick loop. Keep native indices, fixed HUD and physical renderer unchanged.
+
+
+v0.58.10: terrain joins and pipe abutment, source-map block spacing 48 px above local floor, centered coins, alternate original sky/trees, Piranha Plant source-derived cycle. Preserve all native tile pixels and renderer.

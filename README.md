@@ -169,3 +169,6 @@ v0.58.8: original BG coin variants $48/$49 now placed on grid-aligned, shade-mat
 
 
 v0.58.9: extended the original intro map crop to 24 columns (384 native pixels), preserving the left showcase and adding original pipe cap/shaft and raised ground metatiles to the right. Native horizontal directional camera follow adapted from the documented free-scroll path in sml2-rs camera.rs ($0B90/$0BE5, $54A7); custom bounds and scripted input. All scenery and sprites scroll together, HUD is fixed. Original coin variants remain grid-aligned. No LCD changes.
+
+
+v0.58.10: continuous ground interior and original inside-corner tiles; raised ground abuts pipe. Original alternate intro scenery (columns 57–67) recomposed on right. Both block rows 48 px above local floor, centered native coin metatiles. Original Piranha Plant sprite pair ($42B0/$42C9), 32-tick rise and retraction, 24-tick rest, 4-tick pose toggle, proximity gate from $584E0. Custom scene clipping at pipe lip. LCD unchanged.

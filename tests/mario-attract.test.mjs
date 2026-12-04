@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {marioLevels, marioState, MARIO_PERIOD, marioLevelStrip, marioPoseBottoms, marioCoinSlots} from '../content/mario-attract.js';
+import {marioLevels, marioState, MARIO_PERIOD, marioLevelStrip, marioPoseBottoms, marioCoinSlots, marioGeometry} from '../content/mario-attract.js';
 test('native four-level deterministic attract frames',()=>{
  const a=marioLevels(0),b=marioLevels(120);
  assert.equal(a.length,160*144);assert.deepEqual([...new Set(a)].sort(),[0,1,2,3]);assert.notDeepEqual(a,b);
@@ -30,4 +30,11 @@ test('original HUD countdown changes after 48 native refreshes',()=>{
  const hud=t=>marioLevels(t).slice(136*160);
  assert.deepEqual(hud(0),hud(47));assert.notDeepEqual(hud(47),hud(48));
  assert.deepEqual(hud(48),hud(95));assert.notDeepEqual(hud(95),hud(96));
+});
+
+test('pipe abutment, original block spacing, centered coins and plant motion',()=>{
+ const g=marioGeometry();assert.equal(g.raisedX,g.pipeX+32);assert.equal(g.groundY-g.blockY,48);assert.equal(g.raisedY-g.rightBlockY,48);
+ const coins=marioCoinSlots();assert.deepEqual(coins.map(c=>c.x),[80,96,112]);assert.equal((coins[0].x+coins[2].x)/2+8,104);
+ const s=Array.from({length:MARIO_PERIOD},(_,i)=>marioState(i));assert.equal(Math.max(...s.map(v=>v.plantRise)),32);assert.ok(s.some(v=>v.cam>150&&v.plantRise===32));
+ for(let i=1;i<s.length;i++){assert.ok(Math.abs(s[i].plantRise-s[i-1].plantRise)<=1);assert.ok(s[i].plantPose===0||s[i].plantPose===1);}
 });
