@@ -60,3 +60,6 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 ## History
 
 nl_offline (https://github.com/BuyingZebra/nl_offline) is the old workbench and archive: NOMAD Tetris, the Vector LCD up to v0.36.0, and the retired screens (TN, picture-input DMG-01, Game Boy Color, P3, Commodore 1084S, Vectrex) with their tools and research. Do not change it unless the owner asks.
+
+
+v0.58.5: Super Mario standing OAM from sml2-rs frame-zero regression fixture; related original mapping blobs for walk/jump. Ground at row 120, grounded sprite lowest opaque row at 119. Keep the physical panel unchanged.

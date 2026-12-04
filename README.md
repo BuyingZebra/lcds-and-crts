@@ -154,3 +154,6 @@ This project continues the *Vector LCD* experiment in [nl_offline](https://githu
 DMG-01 physics and data: [Retro Display Lab](https://github.com/JohnnySun/retro-display-lab) by JohnnySun, Apache-2.0 (`third_party/retro-display-lab/`). DMG-01 colours: [BGB, "The reality of DMG colors"](https://bgb.bircd.org/reality/). Fonts: DejaVu Sans Mono and Inter (licences in `fonts/`).
 
 Everything else: copyright BuyingZebra, all rights reserved.
+
+
+v0.58.5: corrected intro ground contact to native row 120 (row 31 of the level), restored the documented Super Mario standing mapping, and reconstructed walk/jump poses using original sprite mapping records. The script includes stationary holds for inspection. HUD remains simplified.
