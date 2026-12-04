@@ -105,6 +105,8 @@ export function formatReport({appVersion, captured, userAgent, viewport, gpu, sc
    + (settings?.lighting?.even ? ' / even lighting (art-directed shadows)' : ' / lamp dims with tilt') + ' / room light ' + v(100 * (settings?.lighting?.exposure ?? 1) * (settings?.lighting?.diffuse ?? 0), '%', 0)
    + ' / frame inset ' + v(settings?.insetMm, ' mm', 1) + ' / reflector shadow ' + (settings?.shadow === false ? 'off (inspection)' : 'on') + ' / LCD ' + (settings?.power === false ? 'off' : 'on') + ' / temperature ' + v(settings?.celsius, ' °C', 0)
    + ' / device ' + (Object.entries(settings?.knobs ?? {}).map(([k, x]) => k + ' ' + v(x, '', 2)).join(', ') || 'none'),
+  ...(renderer?.tiles ? ['Work by ' + renderer.tiles.tilePx + ' px tiles (last update, of ' + renderer.tiles.tiles + '): whole update ' + renderer.tiles.run
+   + ' / ion charge only ' + renderer.tiles.ionOnly + ' / nothing (settled) ' + renderer.tiles.still + ' / light changed ' + renderer.tiles.lightChanged] : []),
   'Shapes (vector input, last frame): ' + (renderer?.vector ? v(renderer.vector.shapes) + ' shapes / ' + v(renderer.vector.stencilled)
    + ' through the stencil / ' + v(renderer.vector.triangles) + ' triangles' : 'n/a'),
   '',

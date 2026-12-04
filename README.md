@@ -137,10 +137,18 @@ third_party/retro-display-lab/   licence and notice for the DMG-01 data
 
 Each screen's JavaScript model is the reference; its GPU shaders are checked against it in a real browser.
 
+**Speed (v0.59.0): work only where the picture can change, with identical pixels.** Each frame used to run every pass over the whole screen, though on the Crystal Clear card only the monitor squares and bolts change. Now:
+- *Shapes* are drawn again only inside the boxes of the items that changed (`vector/draw.js` `draw(..., rects)`), and not at all when the scene is the same.
+- *Crystal update by tiles* of 8 × 8 pixels (`screens/dmg-01-lcd/shaders.js` `TILE`). After each update every pixel reports whether its output equalled its input, bit for bit, and a small pass (`TILES_FS`) gives each tile a code: **run** the whole update; **ion only**, where every point is driven at one level, nothing but the ion charge changed and the charge is below that level, so it cannot reach the shown light; or **still**, where every value is a fixed point. Tiles are drawn as squares that fold to nothing when not needed (`TILE_VERT`), so skipped pixels are never computed. Any change of setting, a new panel or new content runs every tile again; tiles under changed shapes run again at once; every 600 updates the ion-only tiles run whole once, to find those now still.
+- *Light fields* (entry, room-light blur, lamp penumbra) are computed again only in tiles whose shown light changed, grown by how far each pass reaches (the blur's taps, the lamp's entry shifts). Two more light-field targets keep the blur's input and half-way result, so nothing is recomputed from overwritten data.
+- *Picture*: not drawn again when the state, the light and every setting it reads are unchanged (the canvas keeps showing it). Out of sight (scrolled away, with half a window's margin) the panel keeps running, and only the light and the picture wait.
+On the Crystal Clear card about three quarters of the panel is still from the first frames and a quarter changes only its ion charge; tiles along shape edges keep running while their pixel's one ion charge settles (minutes), as it shifts the light points' shade very slightly. Software GPU, phone density (702 × 1341 px, 3 × 3 points): 1020 → 259 ms per frame of GPU work; 2× density: 517 → 209 ms. `node tests/frame-hashes.mjs` checks every shown frame against an earlier version (see Tests).
+
 ## Tests and releases
 
 - `node --test tests/*.test.mjs`: physics, content, defaults, service worker asset list and version. Runs on every push.
 - `python tests/test_browser.py` (Playwright, Chrome): every GPU pass against its model, the renderer contract, the cell screen, and an app smoke test. Runs on request in GitHub Actions (or with `[browser]` in a commit message).
+- `node tests/frame-hashes.mjs` (Playwright, Node): runs a git revision (default HEAD; `--base origin/main`) and the working tree with the same fake animation clock through a scripted run (light, softness, room light, frame inset, contrast, temperature, power, lens condition, shadow switch, pause, moving content, 60 Hz, 120 Hz and late frames, out of sight and back), and compares a SHA-256 of the shown picture after every frame. `--script long` covers minutes of panel time. Use it for every speed change: it must print IDENTICAL.
 - A release bumps the version in `sw.js`, `index.html` and `app/main.js` together (a test checks they match) and lists every shipped file in `sw.js`.
 
 The Info tab's **Copy report** button produces a plain-text diagnostic report (device, graphics card, settings, frame timings) for bug reports.
@@ -181,3 +189,6 @@ v0.58.12: original hanging GOAL sign and chain metatiles $58/$59/$5A/$5B from in
 
 
 v0.58.13: speed only, no visible change. On screens faster than the panel's 59.73 Hz (most 90–144 Hz phones and laptops), the DMG-01 LCD screen skips redrawing the shapes and the light fields on display frames where no DMG frame is due, since nothing they feed changes then. Every frame checked pixel for pixel against v0.58.12 at 120 Hz, including light and shadow changes mid-run; about a third less GPU work per frame at 120 Hz, unchanged at 60 Hz. Added .gitignore; removed a committed Python cache file.
+
+
+v0.59.0: speed only, no visible change: less GPU work, so less heat. The DMG-01 LCD screen now works only where the picture can change: shapes redrawn only where an item changed; the crystal update, room-light blur and lamp shadow run by 8 × 8-pixel tiles, only on tiles whose state is not yet bit-for-bit settled or whose light changed; the picture is not redrawn when nothing it reads changed; out of sight the light and picture wait while the panel runs on. About 4× less GPU work per frame at phone density on a software GPU (1020 → 259 ms), 2.5× at 2×. Checked frame by frame against v0.58.13: identical on 365 frames of the default script and 1340 frames of a long run (tests/frame-hashes.mjs, new). The diagnostic report now shows how many tiles run, update ions only, or rest. Proven identical on a software GPU only.

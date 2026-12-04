@@ -45,7 +45,12 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 ## Tests
 
 - `node --test tests/*.test.mjs` (every push, GitHub Actions).
+- `node tests/frame-hashes.mjs [--base REV] [--script long]`: every shown frame of the working tree against a revision, SHA-256 per frame. Speed work must be pixel-identical unless the owner approves a visible change: run it for every optimisation.
 - `python tests/test_browser.py` (Playwright; GPU = model checks and an app smoke test; on request in Actions or with `[browser]` in a commit message). Checks that compare flat colours turn grain off and keep the lens glare off the measured patch.
+
+## Speed (v0.59.0)
+
+The owner's main complaint is heat. The DMG-01 LCD renderer works by 8 px tiles (README, Speed): run / ion only / still, light fields only where the shown light changed, shapes only where items changed, no redraw when unchanged, light and picture paused out of sight. Remaining cost: tiles along shape edges run while their pixel's single ion charge settles (minutes). Ideas that would change pixels, not done, for the owner to decide: room-light blur at half resolution; fully pausing the panel out of sight.
 
 ## Open items
 

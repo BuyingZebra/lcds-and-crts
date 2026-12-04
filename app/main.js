@@ -27,7 +27,7 @@ async function loadCards() {
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.58.13';
+export const APP_VERSION = '0.59.0';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -177,7 +177,7 @@ function report() {
   appVersion: APP_VERSION, captured: new Date().toISOString(), userAgent: navigator.userAgent,
   viewport: {width: innerWidth, height: innerHeight, dpr: devicePixelRatio || 1, pinch: window.visualViewport?.scale ?? 1, renderRatio: stage.pixelRatio},
   gpu: describeGPU(stage.canvas), screen: {...stage.screen, content: stage.content},
-  settings: currentSettings(stage.screen), renderer: {...i, kind: stage.screen.kind}, samples: perf.samples, paused
+  settings: currentSettings(stage.screen), renderer: {...i, kind: stage.screen.kind, tiles: r.tileStats?.()}, samples: perf.samples, paused
  });
 }
 $('copyReport').addEventListener('click', () => {

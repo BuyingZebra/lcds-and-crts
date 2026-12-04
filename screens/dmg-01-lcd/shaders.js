@@ -28,6 +28,14 @@ export {BLUR_FS};
 /** Points per screen pixel, each way, at most: 16 points of 2 bits fill one 32-bit word. */
 export const MAX_POINTS = 4;
 
+/** Work is skipped by tiles of TILE x TILE pixels (v0.59.0). A tile's code says what its
+ * pixels need on the next update: RUN the whole update; ION only the ion charge (the
+ * pixels are proven to show the same light whatever the charge, while it stays below
+ * the drive); STILL nothing (every value of the state is a fixed point). A tile is
+ * classed from what its pixels did on an update with the same settings and content. */
+export const TILE = 8;
+export const RUN = 0, ION = 1, STILL = 2;
+
 
 
 // ---------------------------------------------------------------------------
@@ -38,6 +46,8 @@ export const UPDATE_FS = `#version 300 es
 precision highp float;precision highp int;
 uniform sampler2D uContent;uniform highp usampler2D uQ0,uQ1,uMeta;
 uniform int uSteps,uInit,uN;uniform float uTscale,uCharge,uRelease,uSticking,uPointsPerMm,uHeightMm;
+// uMode 0: the whole update; 1: the ion charge alone (ION tiles; META alone is drawn then).
+uniform int uMode;
 // The driven area (mm from the top left: x0, y0, x1, y1); outside it the LCD has no electrodes.
 uniform vec4 uActive;
 ${COMMON}
@@ -61,15 +71,16 @@ bool driven(ivec2 pt){
 void main(){
  ivec2 p=ivec2(gl_FragCoord.xy);
  int N=uN*uN;
+ uvec4 meta=texelFetch(uMeta,p,0);
  // The drive level at each point of this pixel, as the shapes left it (r = level / 3).
- uint next=0u;
- for(int j=0;j<${MAX_POINTS};j++)for(int i=0;i<${MAX_POINTS};i++){
+ // An ION tile's content has not changed since it was classed: its levels are the stored ones.
+ uint next=uMode==1?meta.r:0u;
+ if(uMode==0)for(int j=0;j<${MAX_POINTS};j++)for(int i=0;i<${MAX_POINTS};i++){
   if(i>=uN||j>=uN)continue;
   // Undriven LCD (the strip between the driven area and the lens window) reads level 0.
   int level=driven(p*uN+ivec2(i,j))?int(texelFetch(uContent,p*uN+ivec2(i,j),0).r*3.0+0.5):0;
   next|=uint(level)<<uint(2*(j*uN+i));
  }
- uvec4 a=texelFetch(uQ0,p,0),b=texelFetch(uQ1,p,0),meta=texelFetch(uMeta,p,0);
  uint prev=meta.r;float ion=uintBitsToFloat(meta.g);
  if(uInit==2){prev=0u;ion=0.0;}
  // The pixel's average drive charges the ions (one charge per pixel).
@@ -77,19 +88,28 @@ void main(){
  for(int k=0;k<${MAX_POINTS * MAX_POINTS};k++){if(k>=N)break;drive+=float(levelAt(next,k));}
  drive/=3.0*float(N);
  float ionDrive=uOff?0.0:drive;
+ // The pixel's ion charge after this update's DMG frames (one code for both modes).
+ float ionOut=ion;
+ for(int i=0;i<8;i++){if(i>=uSteps)break;ionOut=ionicStep(ionOut,ionDrive,1.0);}
+ if(uMode==1){oMeta=uvec4(meta.r,floatBitsToUint(ionOut),meta.b,meta.a);return;}
+ uvec4 a=texelFetch(uQ0,p,0),b=texelFetch(uQ1,p,0);
 
  uvec4 outA=uvec4(0u),outB=uvec4(0u);vec3 trans=vec3(0.0),flatc=vec3(0.0);
  // Points with the same level and state give the same result: compute each once.
  int lastLevel=-1;uint lastBits=0xFFFFFFFFu;bool lastChanged=false;
  uint resBits=0u;vec3 resT=vec3(0.0),resC=vec3(0.0);float resL=0.0,lightSum=0.0;
+ // For the tile's class: whether any point could still give way from a temporary state
+ // (whatever its draw), and whether every point is driven at one level.
+ bool temporary=false,uniformLevel=true;int firstLevel=levelAt(next,0);
  for(int k=0;k<${MAX_POINTS * MAX_POINTS};k++){
   if(k>=N)break;
   int s=levelAt(next,k),was=levelAt(prev,k);
   // A point with no electrode rests unpowered (coordinate 0), whatever the drive.
   if(!driven(p*uN+ivec2(k%uN,k/uN))){
-   trans+=pass1(0.0);flatc+=color(0.0);
+   trans+=pass1(0.0);flatc+=color(0.0);uniformLevel=false;
    continue;
   }
+  if(s!=firstLevel)uniformLevel=false;
   uint bits=(wordOf(a,b,k)>>uint(16*(k&1)))&65535u;
   bool changed=s!=was;
   if(uInit==1){bits=pack16(uOff?0.0:targetQ(s));changed=false;}
@@ -113,15 +133,23 @@ void main(){
   }
   // Each point on its own: one resting in a temporary state may give way (settle).
   uint bitsOut=resBits;
-  if(uSteps>0){float qq=float(resBits)/65535.0,qs=settle(qq,s,decayDraw(uint(p.x),uint(p.y),uint(k),uFrame));if(qs!=qq)bitsOut=pack16(qs);}
+  if(uSteps>0){float qq=float(resBits)/65535.0,qs=settle(qq,s,decayDraw(uint(p.x),uint(p.y),uint(k),uFrame));if(qs!=qq)bitsOut=pack16(qs);
+   float m=metaQ(s);if(!uOff&&m>=0.0&&abs(qq-m)<abs(qq-targetQ(s)))temporary=true;}
   int w=k>>1;uint v=bitsOut<<uint(16*(k&1));
   if(w<4)outA[w]|=v;else outB[w-4]|=v;
   trans+=resT;flatc+=resC;lightSum+=resL;
  }
- for(int i=0;i<8;i++){if(i>=uSteps)break;ion=ionicStep(ion,ionDrive,1.0);}
  trans/=float(N);flatc/=float(N);
- oQ0=outA;oQ1=outB;oMean=vec4(trans,1.0);
- oMeta=uvec4(next,floatBitsToUint(ion),packHalf2x16(flatc.rg),packHalf2x16(vec2(flatc.b,lightSum/float(N))));
+ uvec4 metaOut=uvec4(next,floatBitsToUint(ionOut),packHalf2x16(flatc.rg),packHalf2x16(vec2(flatc.b,lightSum/float(N))));
+ // What this pixel needs next time, if nothing else changes (TILES_FS adds the check of the
+ // stored light, oMean.rgb, against the previous): STILL if every stored value came out as it
+ // went in; ION if all but the ion charge did, every point is driven at one level, and the
+ // charge is below that level (it then never reaches the light: shown() adds only charge
+ // above the drive, and the charge approaches the drive from below without passing it).
+ bool sameButIon=uInit==0&&!temporary&&next==prev&&outA==a&&(N<=8||outB==b)&&metaOut.b==meta.b&&metaOut.a==meta.a;
+ uint flag=!sameButIon?${RUN}u:metaOut.g==meta.g?${STILL}u:(uniformLevel&&!uOff&&ion<=drive&&ionOut<=drive)?${ION}u:${RUN}u;
+ oQ0=outA;oQ1=outB;oMean=vec4(trans,float(flag));
+ oMeta=metaOut;
 }`;
 
 
@@ -187,4 +215,57 @@ void main(){
  // Scratches on the lens front (the condition 'Used'): seen where the eye's ray crosses the lens.
  if(uLensN>1.0)g+=scratchesGlint(pos.xy+uLensHeight*v.xy/max(v.z,1e-3),1.0/uPxPerMm,v,uLight,uGlareSigma,uGlareNorm,uLensN);
  o=vec4(toSRGB((r+vec3(g))*uExposure),1.0);
+}`;
+
+
+
+// ---------------------------------------------------------------------------
+// TILES: each tile's code for the next update, and whether its light changed
+// (one fragment per tile). A tile that ran is STILL or ION only if all its pixels
+// said so and none of their stored light (MEAN rgb) changed; a tile that did not run
+// keeps its code. g = 1 where the stored light changed: the light fields follow it.
+// ---------------------------------------------------------------------------
+
+export const TILES_FS = `#version 300 es
+precision highp float;precision highp int;
+uniform highp usampler2D uTiles;uniform sampler2D uMeanNew,uMeanOld;uniform int uRunMax;uniform ivec2 uSize;
+out uvec4 o;
+void main(){
+ ivec2 t=ivec2(gl_FragCoord.xy);
+ uint code=texelFetch(uTiles,t,0).r;
+ if(int(code)>uRunMax){o=uvec4(code,0u,0u,0u);return;}
+ uint least=${STILL}u;bool changed=false;
+ for(int j=0;j<${TILE};j++)for(int i=0;i<${TILE};i++){
+  ivec2 q=t*${TILE}+ivec2(i,j);
+  if(q.x>=uSize.x||q.y>=uSize.y)continue;
+  vec4 n=texelFetch(uMeanNew,q,0);
+  if(any(notEqual(n.rgb,texelFetch(uMeanOld,q,0).rgb)))changed=true;
+  least=min(least,uint(n.a+0.5));
+ }
+ o=uvec4(changed?${RUN}u:least,changed?1u:0u,0u,0u);
+}`;
+
+/** The largest value within uR tiles along uDir: how far a change can reach through a pass. */
+export const DILATE_FS = `#version 300 es
+precision highp float;precision highp int;
+uniform highp usampler2D uSrc;uniform int uChan,uR;uniform ivec2 uDir,uTiles;
+out uvec4 o;
+void main(){
+ ivec2 t=ivec2(gl_FragCoord.xy);uint m=0u;
+ for(int i=-64;i<=64;i++){if(i<-uR||i>uR)continue;m=max(m,texelFetch(uSrc,clamp(t+uDir*i,ivec2(0),uTiles-1),0)[uChan]);}
+ o=uvec4(m,0u,0u,0u);
+}`;
+
+/** Tiles drawn as squares, one instance each: a tile whose value (channel uTileChan of uTileCodes)
+ * lies outside uTileLo..uTileHi is folded to nothing, so none of its pixels is computed. A square's
+ * edges fall between pixels, so a tile that is drawn computes exactly the pixels a whole-
+ * target draw would there, with the same fragment shader: the same values. */
+export const TILE_VERT = `#version 300 es
+uniform highp usampler2D uTileCodes;uniform int uTileChan;uniform uint uTileLo,uTileHi;uniform ivec2 uTileGrid,uTileTarget;
+void main(){
+ ivec2 t=ivec2(gl_InstanceID%uTileGrid.x,gl_InstanceID/uTileGrid.x);
+ uint c=texelFetch(uTileCodes,t,0)[uTileChan];
+ int v=gl_VertexID;ivec2 corner=ivec2(v==1||v==4||v==5?1:0,v==2||v==3||v==5?1:0);
+ vec2 px=vec2(min((t+corner)*${TILE},uTileTarget));
+ gl_Position=c<uTileLo||c>uTileHi?vec4(2.0,2.0,0.0,1.0):vec4(px/vec2(uTileTarget)*2.0-1.0,0.0,1.0);
 }`;

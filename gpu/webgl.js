@@ -46,10 +46,11 @@ export function createGPU(canvas, name, {alpha = false} = {}) {
   return shader;
  }
 
- /** A fullscreen program for one fragment shader; uniform locations are cached. @returns {Program} */
- function program(fragmentSource) {
+ /** A program for one fragment shader, fullscreen unless another vertex shader is given;
+  * uniform locations are cached. @returns {Program} */
+ function program(fragmentSource, vertexSource = FULLSCREEN_VERT) {
   const p = gl.createProgram();
-  const v = compile(gl.VERTEX_SHADER, FULLSCREEN_VERT), f = compile(gl.FRAGMENT_SHADER, fragmentSource);
+  const v = compile(gl.VERTEX_SHADER, vertexSource), f = compile(gl.FRAGMENT_SHADER, fragmentSource);
   gl.attachShader(p, v);
   gl.attachShader(p, f);
   gl.linkProgram(p);

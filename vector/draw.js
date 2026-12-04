@@ -1,7 +1,7 @@
 /* Vector input, the GPU part: shapes drawn straight into the processor's input,
  * at the panel's dot size, with no smoothing.
  *
- *   createVectorPainter(gl) -> {draw(framebuffer, [w, h], items)}
+ *   createVectorPainter(gl) -> {draw(framebuffer, [w, h], items, rects?), box(item)}
  *   item = {shape, matrix, value?}: a shape from svg.js (or built in code), and the
  *          matrix from its units to panel dots (x right, y down); value, if given,
  *          is the fill's drive level for this draw (content/animate.js), in place of its own
@@ -103,6 +103,12 @@ export function createVectorPainter(gl) {
   e.stroke = range((e.fill[1] + e.cover[1]) * 2, t.stroke);
   e.stencil = t.stencil;
   e.tolerance = tolerance;
+  // Every vertex's box (own units): no dot outside it is ever painted by this shape.
+  e.bounds = [Infinity, Infinity, -Infinity, -Infinity];
+  for (let i = 0; i < all.length; i += 2) {
+   e.bounds[0] = Math.min(e.bounds[0], all[i]); e.bounds[1] = Math.min(e.bounds[1], all[i + 1]);
+   e.bounds[2] = Math.max(e.bounds[2], all[i]); e.bounds[3] = Math.max(e.bounds[3], all[i + 1]);
+  }
   e.used = draws;
   gl.bindVertexArray(e.vao);
   gl.bindBuffer(gl.ARRAY_BUFFER, e.buffer);
@@ -117,9 +123,26 @@ export function createVectorPainter(gl) {
   stats.triangles += count / 3;
  }
 
+ /** Tolerance in the shape's own units, kept to a power of two so a steady size keeps its copy. */
+ const toleranceFor = m => Math.pow(2, Math.floor(Math.log2(TOLERANCE_DOTS / Math.max(maxScale(m), 1e-9))));
+
+ /** The dots an item can paint: [x0, y0, x1, y1] (x right, y down; whole dots, with a dot of
+  * margin round its triangles' box); empty for a shape with no triangles; null if the shape
+  * is not stored at this size (the caller then paints everything). */
+ function box({shape, matrix: m}) {
+  const e = stored.get(shape);
+  if (!e || e.tolerance !== toleranceFor(m)) return null;
+  if (!(e.bounds[0] <= e.bounds[2])) return [0, 0, 0, 0];
+  const [a, b, c, d] = e.bounds, xs = [], ys = [];
+  for (const [x, y] of [[a, b], [c, b], [a, d], [c, d]]) { xs.push(m[0] * x + m[2] * y + m[4]); ys.push(m[1] * x + m[3] * y + m[5]); }
+  return [Math.floor(Math.min(...xs)) - 1, Math.floor(Math.min(...ys)) - 1, Math.ceil(Math.max(...xs)) + 1, Math.ceil(Math.max(...ys)) + 1];
+ }
+
  /** Paint the items into a framebuffer of w x h dots that has a stencil buffer.
-  * The panel starts unlit (drive level 0) wherever nothing is drawn. */
- function draw(framebuffer, [w, h], items) {
+  * The panel starts unlit (drive level 0) wherever nothing is drawn.
+  * rects: paint again only these areas ([x0, y0, x1, y1] dots, y down), with the items that
+  * reach them; every other dot keeps its value. The caller gives the areas where items changed. */
+ function draw(framebuffer, [w, h], items, rects = null) {
   draws++;
   stats = {shapes: 0, stencilled: 0, triangles: 0, stored: 0, built: 0};
   gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
@@ -129,15 +152,39 @@ export function createVectorPainter(gl) {
   gl.stencilMask(0xff);
   gl.clearColor(0, 0, 0, 1);
   gl.clearStencil(0);
-  gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
   gl.useProgram(program);
   gl.uniform2f(uSize, w, h);
+  if (!rects) { gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); paint(items, null); }
+  else {
+   gl.enable(gl.SCISSOR_TEST);
+   for (const r of rects) {
+    const x0 = Math.max(0, r[0]), y0 = Math.max(0, r[1]), x1 = Math.min(w, r[2]), y1 = Math.min(h, r[3]);
+    if (x1 <= x0 || y1 <= y0) continue;
+    gl.scissor(x0, h - y1, x1 - x0, y1 - y0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT);
+    paint(items, [x0, y0, x1, y1]);
+   }
+   gl.disable(gl.SCISSOR_TEST);
+  }
+  // Release shapes no longer shown.
+  for (const [shape, e] of stored) if (draws - e.used > SWEEP_DRAWS) {
+   gl.deleteBuffer(e.buffer); gl.deleteVertexArray(e.vao); stored.delete(shape);
+  }
+  stats.stored = stored.size;
+  gl.bindVertexArray(null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+ }
 
-  for (const {shape, matrix: m, value} of items) {
+ /** The items in order; within an area (dots), those that cannot reach it are left out. */
+ function paint(items, area) {
+  for (const item of items) {
+   const {shape, matrix: m, value} = item;
+   const e = copyOf(shape, toleranceFor(m));
+   if (area) {
+    const b = box(item);
+    if (b[2] <= area[0] || b[0] >= area[2] || b[3] <= area[1] || b[1] >= area[3]) continue;
+   }
    stats.shapes++;
-   // Tolerance in the shape's own units, kept to a power of two so a steady size keeps its copy.
-   const tolerance = Math.pow(2, Math.floor(Math.log2(TOLERANCE_DOTS / Math.max(maxScale(m), 1e-9))));
-   const e = copyOf(shape, tolerance);
    gl.bindVertexArray(e.vao);
    gl.uniform4f(uM, m[0], m[1], m[2], m[3]);
    gl.uniform2f(uT, m[4], m[5]);
@@ -173,14 +220,7 @@ export function createVectorPainter(gl) {
     send(e.stroke);
    }
   }
-  // Release shapes no longer shown.
-  for (const [shape, e] of stored) if (draws - e.used > SWEEP_DRAWS) {
-   gl.deleteBuffer(e.buffer); gl.deleteVertexArray(e.vao); stored.delete(shape);
-  }
-  stats.stored = stored.size;
-  gl.bindVertexArray(null);
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
  }
 
- return Object.freeze({draw, get stats() { return {...stats}; }});
+ return Object.freeze({draw, box, get stats() { return {...stats}; }});
 }
