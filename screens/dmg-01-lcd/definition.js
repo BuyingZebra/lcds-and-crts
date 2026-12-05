@@ -17,7 +17,7 @@ export const definition = Object.freeze({
   const rows = panel.facts(P, renderer), i = renderer.info();
   const input = ['Input', 'vector shapes, drawn on the GPU at points inside each screen pixel with no smoothing: each point takes the drive level '
    + 'of the shape under it, last shape on top. Paints must be one of 255, 170, 85, 0 at full opacity; they are looked up, never rounded, '
-   + 'and a file with any other paint is refused. Curves are flattened to within 0.2 dot at whatever size the panel is drawn'];
+   + 'and a file with any other paint is refused. Filled curves are exact at every point (each point near a curve tests the curve itself); stroked curves are straightened to within 0.2 point at whatever size the panel is drawn'];
   const content = ['Content', 'a vector test card (content/test-card.svg, tools/vector_test_cards.py) with a star turning once every 12 s'];
   const memory = ['Memory', 'per point, not per screen pixel: ' + i.pointsPerPixel + ' × ' + i.pointsPerPixel + ' points inside each pixel ('
    + Math.round(i.dotPitchUm) + ' µm apart), each with its own crystal state (16 bits) and drive level, like a dot of the panel; one ion charge per pixel. '

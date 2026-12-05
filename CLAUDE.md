@@ -48,9 +48,9 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 - `node tests/frame-hashes.mjs [--base REV] [--script long]`: every shown frame of the working tree against a revision, SHA-256 per frame. Speed work must be pixel-identical unless the owner approves a visible change: run it for every optimisation.
 - `python tests/test_browser.py` (Playwright; GPU = model checks and an app smoke test; on request in Actions or with `[browser]` in a commit message). Checks that compare flat colours turn grain off and keep the lens glare off the measured patch.
 
-## Page styles (v0.61.1)
+## Page styles (v0.62.0)
 
-All page CSS is in `styles/`, one file per part, linked from `index.html` in cascade order: `tokens.css` (fonts, colours, card look) first, `wide.css` (900 px and up) last. New colours, sizes and effects go into `tokens.css` as variables; the other files use them. Every file is listed in `sw.js`.
+All page CSS is in `styles/`, one file per part, linked from `index.html` in cascade order: `tokens.css` first, `wide.css` (900 px and up) last. **Only `tokens.css` holds values**; the other files use its names, and `tests/app.test.mjs` fails on any raw colour, text size, letter spacing, corner or space elsewhere. Rules: colours from `tools/palette.mjs` (OKLCH paper steps of 0.03, hue 82°; change the formula there and run `node tools/palette.mjs --write`; every text colour must keep 4.5:1, a test checks); text 14 px × 1.2ⁿ (`--size-*`); letter spacing `--track-tight/caps/wide`; space on a 4 px grid (`--space-*`); corners `--radius-*`, a nested shape takes the outer corner minus the gap. Component sizes (knobs, icons, widths) may stay in px. Every file is listed in `sw.js`.
 
 ## Exact curves (v0.61.0)
 

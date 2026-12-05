@@ -57,6 +57,44 @@ describe('Packaging',()=>{
  });
 });
 
+describe('Page style: one set of rules (styles/tokens.css)',async()=>{
+ const P=await import('../tools/palette.mjs');
+ const tokens=read('styles/tokens.css');
+ const sheets=fs.readdirSync(root+'styles').filter(f=>f!=='tokens.css').map(f=>[f,read('styles/'+f).replace(/\/\*[\s\S]*?\*\//g,'')]);
+ /** Every declaration of a property in the stylesheets (not tokens.css): [file, value]. */
+ const values=prop=>sheets.flatMap(([f,css])=>[...css.matchAll(new RegExp('(?:^|[;{\\s])'+prop+':([^;}]+)','g'))].map(m=>[f,m[1].trim()]));
+ test('the palette in tokens.css is the one tools/palette.mjs computes from its formulas',()=>{
+  const block=tokens.match(/\/\* palette:start[\s\S]*?palette:end \*\//)?.[0];
+  assert.equal(block,P.paletteBlock().trimStart(),'run: node tools/palette.mjs --write');
+  // Paper: even lightness steps of 0.03, one hue.
+  for(let n=1;n<P.PAPER_STEPS;n++)near(P.PALETTE['paper-'+(n-1)][0]-P.PALETTE['paper-'+n][0],.03,1e-9);
+ });
+ test('every text colour reaches its contrast (WCAG 2: 4.5:1 for text, 3:1 for the focus ring)',()=>{
+  for(const [fg,bg,min] of P.CONTRASTS){const r=P.contrast(P.HEX[fg],P.HEX[bg]);assert.ok(r>=min,`${fg} on ${bg}: ${r.toFixed(2)} < ${min}`);}
+ });
+ test('colours only by name: no colour values outside tokens.css',()=>{
+  for(const [f,css] of sheets)assert.doesNotMatch(css,/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|oklch\(/i,f);
+ });
+ test('text sizes only from the type scale, letter spacing only from its three steps',()=>{
+  for(const [f,v] of [...values('font-size'),...values('font')])assert.match(v,/^(var\(--size-[a-z]+\)|inherit)(\/[\d.]+)?( var\(--(mono|sans)\))?$/,`${f}: ${v}`);
+  for(const [f,v] of values('letter-spacing'))assert.match(v,/^(var\(--track-(tight|caps|wide)\)|0)$/,`${f}: ${v}`);
+  // The scale: each step 1.2 times the last, from 14 px.
+  assert.match(tokens,/--text-base:14px;--text-ratio:1\.2;/);
+ });
+ test('corners only from the corner scale (or round, or none)',()=>{
+  for(const [f,v] of values('border-radius'))assert.match(v,/^(var\(--radius-(xs|m|l|xl|pill)\)|calc\(var\(--radius-[a-z]+\) - var\(--space-[a-z0-9]+\)\)|50%|0|inherit)$/,`${f}: ${v}`);
+ });
+ test('spacing only on the 4 px grid',()=>{
+  const ok=/^((var\(--space-(half|[0-9])\)|calc\(-1 \* var\(--space-(half|[0-9])\)\)|0|auto|env\([a-z-]+\))\s*)+$/;
+  for(const prop of ['padding','padding-top','padding-bottom','padding-left','padding-right','margin','margin-top','margin-bottom','margin-left','margin-right','gap'])
+   for(const [f,v] of values(prop)){
+    // One exception: a slider's knob is centred on its track, (track - knob) / 2.
+    if(/^calc\(\(\d+px - \d+px\) \/ 2\)$/.test(v))continue;
+    assert.match(v,ok,`${f}: ${prop}:${v}`);
+   }
+ });
+});
+
 describe('Screens on offer',async()=>{
  const {SCREENS,KINDS,FAMILIES}=await import('../app/screens.js');
  const fakeRenderer={bezelLipMm:1,lighting:{angleDeg:19,azimuthDeg:307,sourceDeg:15},temperature:25,condition:'box',

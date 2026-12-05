@@ -3,8 +3,10 @@
 [hidden]{display:none!important}
 html{background:var(--bg)}
 body{margin:0;min-height:100vh;min-height:100dvh;background:var(--bg);color:var(--ink);
- font:14px/1.4 var(--mono);-webkit-text-size-adjust:100%;
+ font:var(--size-body)/1.4 var(--mono);-webkit-text-size-adjust:100%;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 button{font:inherit;color:inherit;cursor:pointer;-webkit-tap-highlight-color:transparent}
-a{color:var(--red)}
-.wrap{max-width:560px;margin:0 auto;padding:0 14px 20px}
+a{color:var(--link)}
+/* One keyboard focus ring for every control and link */
+:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 var(--space-4) var(--space-6)}

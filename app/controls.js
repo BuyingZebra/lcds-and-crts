@@ -88,8 +88,9 @@ export function applySettings(screen, profile, renderer) {
 const hintLine = text => Object.assign(document.createElement('small'), {className: 'hint', textContent: text});
 
 /** One labelled slider row: name and value on top, the slider below, optional words
- * under its two ends (ends: ['hard', 'soft']), and a one-line hint. */
-function slider({label, min, max, step, value, format, onInput, ends, hint}) {
+ * under its two ends (ends: ['hard', 'soft']; by default its lowest and highest values, as
+ * the value is shown), and a one-line hint. */
+function slider({label, min, max, step, value, format, onInput, ends = [format(Number(min)), format(Number(max))], hint}) {
  const row = document.createElement('label');
  row.className = 'row';
  const name = Object.assign(document.createElement('span'), {textContent: label});
@@ -102,7 +103,7 @@ function slider({label, min, max, step, value, format, onInput, ends, hint}) {
  input.addEventListener('input', () => { onInput(Number(input.value)); show(); });
  show();
  row.append(name, input, out);
- if (ends) {
+ {
   const under = Object.assign(document.createElement('div'), {className: 'ends'});
   under.append(...ends.map(text => Object.assign(document.createElement('i'), {textContent: text})));
   row.append(under);
@@ -186,7 +187,7 @@ export function createControls(el, currentRenderer) {
     onInput: v => setLight(mix(v / 100, roomOf(settings.lighting)))})],
    // Shadow direction: where the shadows fall; the lamp sits on the opposite side.
    slider({label: 'Shadow direction', min: 0, max: 355, step: 5, value: shadowDirOf(settings.lighting.azimuthDeg),
-    format: showDirection, hint: 'Which way shadows fall; the light comes from the other side.', onInput: v => setLight({azimuthDeg: azimuthOf(v)})}),
+    format: showDirection, ends: ['0°', '355°'], hint: 'Which way shadows fall; the light comes from the other side.', onInput: v => setLight({azimuthDeg: azimuthOf(v)})}),
    // Shadow softness: the lamp's size, from a point (hard edges) to a broad source (soft edges).
    // The only softness control, as in a 3D program (a sun's angle, an area light's size).
    slider({label: 'Shadow softness', min: 0, max: 100, step: 1, value: softnessOf(settings.lighting.sourceDeg),

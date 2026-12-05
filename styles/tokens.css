@@ -1,16 +1,92 @@
-/* Design tokens: fonts, colours, the cards' look. Every other file uses these names. */
+/* Design tokens: every colour, size, spacing and effect the page uses, by name. The other
+ * stylesheets use only these names (tests/app.test.mjs checks); change a value here and the
+ * whole page follows. Colours come from tools/palette.mjs; sizes from the scales below. */
+
 /* Bundled fonts, so the page and the screens look the same on every device (fonts/, licences beside them). */
 @font-face{font-family:"Page Mono";src:url(../fonts/DejaVuSansMono.woff) format("woff");font-weight:100 600;font-display:block}
 @font-face{font-family:"Page Mono";src:url(../fonts/DejaVuSansMono-Bold.woff) format("woff");font-weight:700 900;font-display:block}
 @font-face{font-family:"Page Sans";src:url(../fonts/Inter-Regular.woff) format("woff");font-display:block}
+
 :root{
- --bg:#e8e3da;--card:#efebe4;--card-edge:#d5cfc4;--well:#e2ddd3;
- --ink:#2a2927;--muted:#6f6b64;--line:#c9c2b6;
- --dark:#3a3936;--dark-ink:#f3efe8;
+ color-scheme:light;
+
+ /* ---- Colour: paper in even lightness steps of one warm hue, ink, two accents (OKLCH values beside each) */
+ /* palette:start (written by tools/palette.mjs: do not edit by hand) */
+ --paper-0:#fcf8f1;  /* L 0.98 C 0.0098 H 82 */
+ --paper-1:#f2eee6;  /* L 0.95 C 0.0110 H 82 */
+ --paper-2:#e9e4dc;  /* L 0.92 C 0.0122 H 82 */
+ --paper-3:#dfdad1;  /* L 0.89 C 0.0134 H 82 */
+ --paper-4:#d6d0c6;  /* L 0.86 C 0.0146 H 82 */
+ --paper-5:#ccc7bc;  /* L 0.83 C 0.0158 H 82 */
+ --paper-6:#c3bdb2;  /* L 0.8 C 0.0170 H 82 */
+ --paper-7:#bab3a8;  /* L 0.77 C 0.0182 H 82 */
+ --paper-8:#b1aa9d;  /* L 0.74 C 0.0194 H 82 */
+ --paper-9:#a8a193;  /* L 0.71 C 0.0206 H 82 */
+ --ink-0:#2a2927;  /* L 0.28 C 0.0040 H 85 */
+ --ink-1:#3c3a38;  /* L 0.35 C 0.0050 H 85 */
+ --ink-muted:#615d56;  /* L 0.48 C 0.0120 H 82 */
+ --red:#cf4a2c;  /* L 0.588 C 0.1740 H 34.1 */
+ --red-ink:#b63517;  /* L 0.52 C 0.1700 H 34.1 */
+ --orange:#e5892a;  /* L 0.713 C 0.1510 H 60.7 */
+ /* palette:end */
+
+ /* ---- Colour roles: what each colour is for */
+ --bg:var(--paper-2);            /* the page */
+ --card:var(--paper-1);          /* cards */
+ --well:var(--paper-3);          /* insets: segmented controls, figures, buttons */
+ --card-edge:var(--paper-4);     /* card and frame edges */
+ --track:var(--paper-5);         /* slider tracks */
+ --line:var(--paper-6);          /* dividers, outlines */
+ --stone:var(--paper-8);         /* the third brand stripe, a switch that is off */
+ --knob:var(--paper-0);          /* slider and switch knobs */
+ --knob-edge:var(--paper-9);
+ --ink:var(--ink-0);             /* text */
+ --muted:var(--ink-muted);       /* secondary text */
+ --dark:var(--ink-1);            /* selected buttons, switches, the screen's frame */
+ --dark-hover:var(--ink-0);
+ --dark-ink:var(--paper-1);      /* text on --dark */
+ --link:var(--red-ink);
+ --focus:var(--red);             /* keyboard focus ring: 3:1 or more on every surface */
+ --error-bg:#f6d9d2;--error-ink:#6b1d10;
+
+ /* ---- Light and shade: black and white at fixed strengths, and the effects made of them */
+ --shade-1:#0002;--shade-2:#0003;--shade-3:#0004;--shade-4:#0006;--shade-5:#000a;
+ --glint:#fff8;--glint-soft:#ffffff26;
+ --shadow-raised:0 1px 2px var(--shade-2);       /* a selected button, the Info button */
+ --shadow-knob:0 1px 3px var(--shade-2);         /* slider and switch knobs */
  /* The cards' look, shared with the screen's frame (.lens-mount) so the page stays one style */
- --card-border:1.5px solid var(--card-edge);--card-bevel:inset 0 1px 0 #fff8;--card-drop:0 6px 18px #5a4a3214;
- --red:#cf4a2c;--orange:#e5892b;--stone:#b5aea2;
+ --card-border:1.5px solid var(--card-edge);--card-bevel:inset 0 1px 0 var(--glint);--card-drop:0 6px 18px #5a4a3214;
+ --well-inset:inset 0 2px 6px #4a3c2a26,inset 0 0 0 1.5px var(--card-edge);
+
+ /* ---- Type: two bundled faces; sizes on one scale, each step 1.2 times the last, from the 14 px body */
  --mono:"Page Mono",monospace;
  --sans:"Page Sans",sans-serif;
- color-scheme:light
+ --text-base:14px;--text-ratio:1.2;
+ --size-caption:calc(var(--text-base) / var(--text-ratio) / var(--text-ratio) / var(--text-ratio));  /*  8.1 px: figure notes */
+ --size-small:calc(var(--text-base) / var(--text-ratio) / var(--text-ratio));                        /*  9.7 px: tags, hints */
+ --size-label:calc(var(--text-base) / var(--text-ratio));                                            /* 11.7 px: labels, buttons, notes */
+ --size-body:var(--text-base);                                                                       /* 14 px: text */
+ --size-title:calc(var(--text-base) * var(--text-ratio) * var(--text-ratio));                        /* 20.2 px: the page title */
+ --size-display:calc(var(--text-base) * var(--text-ratio) * var(--text-ratio) * var(--text-ratio) * var(--text-ratio));  /* 29 px: card titles */
+ /* Letter spacing: tight for titles and values, wide for small capitals, widest for the screen switch */
+ --track-tight:.06em;--track-caps:.16em;--track-wide:.22em;
+
+ /* ---- Space: a 4 px grid (and a half step for hairline gaps) */
+ --space-half:2px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;
+
+ /* ---- Corners. A shape inside another with a gap g takes the outer corner minus g, so the two
+    curves stay parallel (the segmented buttons: --radius-l - --space-1 = --radius-m). */
+ --radius-xs:2px;--radius-m:10px;--radius-l:14px;--radius-xl:18px;--radius-pill:999px;
+
+ /* ---- Controls: touch targets */
+ --control-h:40px;--control-h-lg:44px;
+
+ /* ---- The screens' cases on the page (presentation, not physics) */
+ --case-lcd:linear-gradient(165deg,var(--paper-5),var(--paper-7));
+ --case-crt:linear-gradient(160deg,#4a4744,#252321 70%);
+ --stage-crt:var(--paper-4);
+
+ /* ---- Info figures: the screen's layers, in illustrative colours */
+ --fig-lens:#d9e4e8;--fig-lens-edge:#a9b6ba;--fig-glass:#cfe0dc;--fig-glass-edge:#a8bab5;
+ --fig-lc:#759833;--fig-refl:#b9b4aa;--fig-refl-edge:#8d887e
 }

@@ -121,7 +121,8 @@ It has no controls. It runs under `app/defaults.js`, never under a visitor's set
 
 ```
 index.html, sw.js, manifest.webmanifest   the page and its offline worker
-styles/                                  the page's styles, one file per part, in cascade order (tokens.css first: fonts, colours, the cards' look; wide.css last)
+styles/                                  the page's styles, one file per part, in cascade order (tokens.css first: every colour, size, space and effect by name; wide.css last)
+tools/palette.mjs                        the page's colours from formulas (OKLCH), with the contrast each text needs; --write updates tokens.css
 app/        the app: screens on offer, defaults, controls, Info tab, cell view, lens mount, diagnostics
 panels/     each physical panel's data and physics, shared by its screens (dmg-01/)
 screens/    each screen's renderer: dmg-01-lcd/, dmg-01-cells/, crt/ (+ contract.js)
@@ -191,6 +192,8 @@ v0.58.12: original hanging GOAL sign and chain metatiles $58/$59/$5A/$5B from in
 
 v0.58.13: speed only, no visible change. On screens faster than the panel's 59.73 Hz (most 90–144 Hz phones and laptops), the DMG-01 LCD screen skips redrawing the shapes and the light fields on display frames where no DMG frame is due, since nothing they feed changes then. Every frame checked pixel for pixel against v0.58.12 at 120 Hz, including light and shadow changes mid-run; about a third less GPU work per frame at 120 Hz, unchanged at 60 Hz. Added .gitignore; removed a committed Python cache file.
 
+
+v0.62.0: one set of style rules, from formulas. Every colour, text size, letter spacing, corner and space in the page now comes from `styles/tokens.css`, and a test fails if any stylesheet uses another value. Colours: paper in even lightness steps (OKLCH L from 0.98 down by 0.03, one warm hue 82°, colourfulness C = 0.019 − 0.04 (L − 0.75), fitted to the old greys), ink, and the red and orange accents (`tools/palette.mjs`). Every text colour reaches 4.5:1 contrast (WCAG 2), checked by a test: grey notes and links are a little darker (notes were 3.9–4.5:1, links 3.8:1). Text sizes: 14 px × 1.2ⁿ (8.1, 9.7, 11.7, 14, 20.2, 29 px; was 11 sizes). Letter spacing: 3 steps (was 8). Space: a 4 px grid (was 12 values). Corners: 4 sizes and a pill (was 10); a shape inside another takes the outer corner minus the gap. One keyboard focus ring for every control. Every slider labels its two ends. On narrow phones the version wraps to its own line instead of being cut off. The Info text on curves now matches v0.61.0. No change to the screens.
 
 v0.61.1: structure only, no visible change: the page's styles moved out of `index.html` into `styles/` (tokens, base, header, segmented, card, screen, controls, info, wide), loaded in the same order. Checked identical in screenshots on phone and laptop (only the live screen and frame counter differ).
 
