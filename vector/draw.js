@@ -25,7 +25,7 @@
  * width under rotation and even scaling, and under uneven scaling are drawn
  * as SVG specifies (the outline transformed with the shape). */
 
-import {flatten, fanTriangles, convexTriangles, strokeTriangles, maxScale} from './geometry.js';
+import {flatten, fanTriangles, convexTriangles, strokeTriangles, maxScale, hasCurves, curvePieces, pieceBands, CROSSING_STEPS} from './geometry.js';
 
 /** Largest distance (dots) between a curve and its flattened outline. */
 const TOLERANCE_DOTS = .2;
@@ -42,12 +42,89 @@ const FRAG = `#version 300 es
 precision highp float;uniform float uValue;out vec4 o;
 void main(){o=vec4(uValue/3.0,0.0,0.0,1.0);}`;
 
+/** Texels per row of a shape's piece texture. */
+const PIECE_ROW = 1024;
+
+/* Exact fill (geometry.js windingAt is its twin): each dot counts the outline's pieces that
+ * cross a ray from its centre to +x, in the shape's own units. Drawn over the outline's box.
+ * Only the pieces of the dot's band are tested (geometry.js pieceBands): texel b of the piece
+ * texture gives band b's lines (first, count) and cubics (first, count). */
+const EXACT_FRAG = `#version 300 es
+precision highp float;precision highp int;
+uniform float uValue,uHeight;uniform vec4 uInv;uniform vec2 uT;
+uniform vec3 uBands;uniform bool uEvenOdd;uniform highp sampler2D uPieces;
+out vec4 o;
+vec4 piece(int i){return texelFetch(uPieces,ivec2(i%${PIECE_ROW},i/${PIECE_ROW}),0);}
+void main(){
+ // The dot's centre (x right, y down), back to the shape's units.
+ vec2 d=vec2(gl_FragCoord.x,uHeight-gl_FragCoord.y)-uT;
+ float x=uInv.x*d.x+uInv.z*d.y,y=uInv.y*d.x+uInv.w*d.y;
+ int w=0;
+ ivec4 band=ivec4(piece(clamp(int(floor((y-uBands.x)*uBands.y)),0,int(uBands.z)-1)));
+ ivec2 uLines=band.xy,uCubics=band.zw;
+ for(int i=0;i<uLines.y;i++){
+  vec4 l=piece(uLines.x+i);bool up=l.w>l.y;
+  if(y<min(l.y,l.w)||y>=max(l.y,l.w))continue;
+  float cx=l.x+(y-l.y)*(l.z-l.x)/(l.w-l.y);
+  if(cx>x)w+=up?1:-1;
+ }
+ for(int i=0;i<uCubics.y;i++){
+  vec4 e=piece(uCubics.x+2*i),c=piece(uCubics.x+2*i+1);bool up=e.w>e.y;
+  if(y<min(e.y,e.w)||y>=max(e.y,e.w))continue;
+  if(x>=max(max(e.x,e.z),max(c.x,c.z)))continue;
+  if(x<min(min(e.x,e.z),min(c.x,c.z))){w+=up?1:-1;continue;}
+  float lo=0.0,hi=1.0;
+  for(int k=0;k<${CROSSING_STEPS};k++){
+   float t=0.5*(lo+hi),u=1.0-t,yt=u*u*u*e.y+3.0*u*u*t*c.y+3.0*u*t*t*c.w+t*t*t*e.w;
+   if((yt<y)==up)lo=t;else hi=t;
+  }
+  float t=0.5*(lo+hi),u=1.0-t,xt=u*u*u*e.x+3.0*u*u*t*c.x+3.0*u*t*t*c.z+t*t*t*e.z;
+  if(xt>x)w+=up?1:-1;
+ }
+ if(uEvenOdd?(w&1)==0:w==0)discard;
+ o=vec4(uValue/3.0,0.0,0.0,1.0);
+}`;
+
 /** The shape's triangles in its own units, at a tolerance (own units):
  * {fill: [x0,y0,...] or null, stencil (true: fill is a winding fan, then cover),
  *  cover: the outline's bounding box, stroke: [x0,y0,...]}. */
-export function shapeTriangles(shape, tolerance) {
- const out = {fill: null, stencil: false, cover: [], stroke: []};
- if (shape.fill) {
+export function shapeTriangles(shape, tolerance, exact = false) {
+ const out = {fill: null, stencil: false, cover: [], stroke: [], strip: [], pieces: null};
+ if (shape.fill && exact && hasCurves(shape.fill.subpaths)) {
+  // A fill with curves (Vello's sparse strips, in stencil form): the straightened outline
+  // fills the stencil as below, except in a strip along it; there each dot tests the exact
+  // outline (EXACT_FRAG). Outside the strip the two outlines agree: the curve never strays
+  // further than the tolerance from its straightened copy, and the strip is wider than that.
+  const polys = flatten(shape.fill.subpaths, tolerance);
+  out.fill = fanTriangles(polys);
+  out.stencil = true;
+  out.pieces = curvePieces(shape.fill.subpaths);
+  // The strip runs along the curves only (straight segments are exact as they are). Its
+  // half-width is two tolerances: the curve strays at most one from its straightened copy,
+  // and the second (at least a tenth of a dot) covers the GPU snapping the strip's edges
+  // (WebGL places edges to at least 1/16 of a pixel).
+  const h = 2 * tolerance;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const {points} of polys) for (const [px, py] of points) { x0 = Math.min(x0, px); y0 = Math.min(y0, py); x1 = Math.max(x1, px); y1 = Math.max(y1, py); }
+  for (const sub of shape.fill.subpaths) {
+   let at = sub.start;
+   for (const g of sub.segs) {
+    if (g.type === 'C') {
+     const [{points}] = flatten([{start: at, segs: [g], closed: false}], tolerance);
+     for (let i = 0; i + 1 < points.length; i++) {
+      const a = points[i], b = points[i + 1], dx = b[0] - a[0], dy = b[1] - a[1], len = Math.hypot(dx, dy);
+      if (len === 0) continue;
+      // A rectangle round the edge, reaching h past each end (covering its rounded ends).
+      const ux = dx / len * h, uy = dy / len * h, p = [a[0] - ux, a[1] - uy], q = [b[0] + ux, b[1] + uy];
+      const c1 = [p[0] - uy, p[1] + ux], c2 = [q[0] - uy, q[1] + ux], c3 = [q[0] + uy, q[1] - ux], c4 = [p[0] + uy, p[1] - ux];
+      out.strip.push(...c1, ...c2, ...c3, ...c1, ...c3, ...c4);
+     }
+    }
+    at = g.p;
+   }
+  }
+  if (x0 <= x1) out.cover = [x0, y0, x1, y0, x1, y1, x0, y0, x1, y1, x0, y1];
+ } else if (shape.fill) {
   const polys = flatten(shape.fill.subpaths, tolerance), convex = convexTriangles(polys);
   if (convex) out.fill = convex;
   else {
@@ -62,7 +139,7 @@ export function shapeTriangles(shape, tolerance) {
  return out;
 }
 
-export function createVectorPainter(gl) {
+export function createVectorPainter(gl, {exactCurves = true} = {}) {
  const compile = (type, src) => {
   const s = gl.createShader(type);
   gl.shaderSource(s, src);
@@ -78,6 +155,13 @@ export function createVectorPainter(gl) {
  if (!gl.getProgramParameter(program, gl.LINK_STATUS)) throw new Error('Vector input program: ' + gl.getProgramInfoLog(program));
  const u = name => gl.getUniformLocation(program, name);
  const uSize = u('uSize'), uM = u('uM'), uT = u('uT'), uValue = u('uValue');
+ const exactProgram = gl.createProgram();
+ gl.attachShader(exactProgram, compile(gl.VERTEX_SHADER, VERT));
+ gl.attachShader(exactProgram, compile(gl.FRAGMENT_SHADER, EXACT_FRAG));
+ gl.bindAttribLocation(exactProgram, 0, 'aPos');
+ gl.linkProgram(exactProgram);
+ if (!gl.getProgramParameter(exactProgram, gl.LINK_STATUS)) throw new Error('Vector input program (exact fill): ' + gl.getProgramInfoLog(exactProgram));
+ const x = Object.fromEntries(['uSize', 'uM', 'uT', 'uValue', 'uHeight', 'uInv', 'uBands', 'uEvenOdd', 'uPieces'].map(n => [n, gl.getUniformLocation(exactProgram, n)]));
 
  /** shape -> {tolerance, vao, buffer, fill: [first, count], stencil, cover, stroke, used} */
  const stored = new Map();
@@ -96,13 +180,34 @@ export function createVectorPainter(gl) {
    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0);
    stored.set(shape, e);
   }
-  const t = shapeTriangles(shape, tolerance), all = [...(t.fill ?? []), ...t.cover, ...t.stroke];
+  const t = shapeTriangles(shape, tolerance, exactCurves), all = [...(t.fill ?? []), ...t.cover, ...t.stroke, ...t.strip];
   const range = (from, list) => [from / 2, list.length / 2];
   e.fill = range(0, t.fill ?? []);
   e.cover = range(e.fill[1] * 2, t.cover);
   e.stroke = range((e.fill[1] + e.cover[1]) * 2, t.stroke);
+  e.strip = range((e.fill[1] + e.cover[1] + e.stroke[1]) * 2, t.strip);
   e.stencil = t.stencil;
   e.tolerance = tolerance;
+  if (e.pieces) { gl.deleteTexture(e.pieces); e.pieces = null; }
+  if (t.pieces) {
+   // A texel per band (its pieces: first line, lines, first cubic, cubics), then each band's
+   // lines, one texel each (x0, y0, x3, y3), and cubics, two each (x0, y0, x3, y3), (c1, c2).
+   const banded = pieceBands(t.pieces), header = [], body = [];
+   let at = banded.count;
+   for (const b of banded.bands) {
+    header.push(at, b.lines.length / 4, at + b.lines.length / 4, b.cubics.length / 8);
+    body.push(...b.lines, ...b.cubics);
+    at += b.lines.length / 4 + b.cubics.length / 4;
+   }
+   const rows = Math.max(1, Math.ceil(at / PIECE_ROW)), data = new Float32Array(rows * PIECE_ROW * 4);
+   data.set(header, 0); data.set(body, header.length);
+   e.pieces = gl.createTexture();
+   gl.bindTexture(gl.TEXTURE_2D, e.pieces);
+   gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, PIECE_ROW, rows, 0, gl.RGBA, gl.FLOAT, data);
+   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+   gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+   e.bands = [banded.y0, banded.scale, banded.count];
+  }
   // Every vertex's box (own units): no dot outside it is ever painted by this shape.
   e.bounds = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < all.length; i += 2) {
@@ -152,6 +257,10 @@ export function createVectorPainter(gl) {
   gl.stencilMask(0xff);
   gl.clearColor(0, 0, 0, 1);
   gl.clearStencil(0);
+  gl.useProgram(exactProgram);
+  gl.uniform2f(x.uSize, w, h);
+  gl.uniform1f(x.uHeight, h);
+  gl.uniform1i(x.uPieces, 0);
   gl.useProgram(program);
   gl.uniform2f(uSize, w, h);
   if (!rects) { gl.clear(gl.COLOR_BUFFER_BIT | gl.STENCIL_BUFFER_BIT); paint(items, null); }
@@ -168,7 +277,7 @@ export function createVectorPainter(gl) {
   }
   // Release shapes no longer shown.
   for (const [shape, e] of stored) if (draws - e.used > SWEEP_DRAWS) {
-   gl.deleteBuffer(e.buffer); gl.deleteVertexArray(e.vao); stored.delete(shape);
+   gl.deleteBuffer(e.buffer); gl.deleteVertexArray(e.vao); if (e.pieces) gl.deleteTexture(e.pieces); stored.delete(shape);
   }
   stats.stored = stored.size;
   gl.bindVertexArray(null);
@@ -207,12 +316,35 @@ export function createVectorPainter(gl) {
       gl.stencilOpSeparate(gl.BACK, gl.KEEP, gl.KEEP, gl.DECR_WRAP);
      }
      send(e.fill);
+     if (e.pieces) {
+      // The strip along the outline is left to the exact test: no winding there.
+      gl.stencilMask(0xff);
+      gl.stencilFunc(gl.ALWAYS, 0, 0xff);
+      gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
+      send(e.strip);
+     }
      gl.colorMask(true, true, true, true);
      gl.stencilMask(0xff);
      gl.stencilFunc(gl.NOTEQUAL, 0, shape.fill.rule === 'evenodd' ? 0x01 : 0xff);
      gl.stencilOp(gl.ZERO, gl.ZERO, gl.ZERO);
      send(e.cover);
      gl.disable(gl.STENCIL_TEST);
+     if (e.pieces) {
+      // The strip: every dot tests the exact outline itself.
+      stats.exact = (stats.exact ?? 0) + 1;
+      const det = m[0] * m[3] - m[1] * m[2];
+      gl.useProgram(exactProgram);
+      gl.uniform4f(x.uM, m[0], m[1], m[2], m[3]);
+      gl.uniform2f(x.uT, m[4], m[5]);
+      gl.uniform4f(x.uInv, m[3] / det, -m[1] / det, -m[2] / det, m[0] / det);
+      gl.uniform1f(x.uValue, value ?? shape.fill.value);
+      gl.uniform3f(x.uBands, ...e.bands);
+      gl.uniform1i(x.uEvenOdd, shape.fill.rule === 'evenodd' ? 1 : 0);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, e.pieces);
+      send(e.strip);
+      gl.useProgram(program);
+     }
     }
    }
    if (shape.stroke) {

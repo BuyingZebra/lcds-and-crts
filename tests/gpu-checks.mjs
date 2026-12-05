@@ -8,7 +8,9 @@
 
 import {KINDS, SCREENS} from '../app/screens.js';
 import {missingMembers} from '../screens/contract.js';
-import {parsePath} from '../vector/geometry.js';
+import {parsePath, curvePieces, windingAt, hasCurves} from '../vector/geometry.js';
+import {createVectorPainter} from '../vector/draw.js';
+import {readSVG} from '../vector/svg.js';
 import * as cells from '../screens/dmg-01-cells/index.js';
 import {applyDefaults} from '../app/cells.js';
 import {lampShare, diffuseShare} from '../optics/room.js';
@@ -668,6 +670,61 @@ export async function dmgDiffuse() {
   detail: xs.map((x, i) => x + ' mm ' + shown[i].toFixed(3) + ' (model ' + want(x).toFixed(3) + ')').join(', ')}];
 }
 
+
+// ===========================================================================
+// Vector input: exact fills of curved outlines (draw.js EXACT_FRAG = geometry.js windingAt)
+// ===========================================================================
+
+/** The painter's exact fills, dot for dot, against the JavaScript twin: every curved fill of
+ * the Crystal Clear card, drawn in order, at a scale where curves span many dots. Straight
+ * segments are filled by the GPU's own rasterizer (as every straight outline always was),
+ * which places an edge to a fraction of a dot (at least 1/16 in WebGL): a dot that close to a
+ * straight segment may go either way. Every other dot must match. */
+export async function vectorExact() {
+ const svg = readSVG(await (await fetch(new URL('../content/crystal-clear.svg', import.meta.url))).text());
+ const W = 360, H = 300, k = Math.min(W / svg.width, H / svg.height);
+ const shapes = svg.shapes.filter(s => s.fill && hasCurves(s.fill.subpaths)).map(s => ({fill: s.fill, stroke: null}));
+ const canvas = document.createElement('canvas');
+ const gl = canvas.getContext('webgl2');
+ const tex = gl.createTexture(), fb = gl.createFramebuffer(), stencil = gl.createRenderbuffer();
+ gl.bindTexture(gl.TEXTURE_2D, tex);
+ gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, W, H);
+ gl.bindRenderbuffer(gl.RENDERBUFFER, stencil);
+ gl.renderbufferStorage(gl.RENDERBUFFER, gl.STENCIL_INDEX8, W, H);
+ gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+ gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+ gl.framebufferRenderbuffer(gl.FRAMEBUFFER, gl.STENCIL_ATTACHMENT, gl.RENDERBUFFER, stencil);
+ const painter = createVectorPainter(gl);
+ const matrix = [k, 0, 0, k, 0, 0];
+ painter.draw(fb, [W, H], shapes.map(shape => ({shape, matrix})));
+ const px = new Uint8Array(W * H * 4);
+ gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+ gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, px);
+ gl.getExtension('WEBGL_lose_context')?.loseContext();
+ const pieces = shapes.map(s => curvePieces(s.fill.subpaths));
+ // Every straight segment of the outlines (level ones too, which the pieces leave out), in dots.
+ const straight = [];
+ for (const s of shapes) for (const sub of s.fill.subpaths) {
+  let p = sub.start;
+  for (const g of sub.segs) { if (g.type === 'L') straight.push([p[0] * k, p[1] * k, g.p[0] * k, g.p[1] * k]); p = g.p; }
+  straight.push([p[0] * k, p[1] * k, sub.start[0] * k, sub.start[1] * k]);
+ }
+ const nearStraight = (x, y) => straight.some(([ax, ay, bx, by]) => {
+  const dx = bx - ax, dy = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / (dx * dx + dy * dy || 1)));
+  return Math.hypot(ax + t * dx - x, ay + t * dy - y) <= 1 / 16;
+ });
+ let wrong = 0, snapped = 0;
+ for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+  const u = (x + .5) / k, v = (y + .5) / k;
+  let want = 0;
+  shapes.forEach((s, i) => { const w = windingAt(pieces[i], u, v); if (s.fill.rule === 'evenodd' ? w & 1 : w) want = s.fill.value; });
+  const got = Math.round(px[((H - 1 - y) * W + x) * 4] / 255 * 3);
+  if (got !== want) { if (nearStraight(x + .5, y + .5)) snapped++; else wrong++; }
+ }
+ return [{name: 'Vector input: curved fills exact on the GPU (geometry.js windingAt), no straightening', ok: wrong === 0,
+  detail: `${shapes.length} curved fills, ${W}x${H} dots: ${wrong} differ; ${snapped} within 1/16 dot of a straight segment, placed by the GPU's rasterizer as before`}];
+}
+
 export async function runAll() {
- return [...await contract(), ...await dmgVector(), ...await dmgvParity(), ...await dmgvMovingEdge(), ...await dmgvFade(), ...await dmgGrain(), ...await dmgScratches(), ...await dmgPower(), ...await dmgvEdges(), ...await dmgUndriven(), ...await dmgDiffuse(), ...await crtParity(), ...await spotBloom(), ...await resizeCarry(), ...await cellParity(), ...await cellOptics()];
+ return [...await contract(), ...await dmgVector(), ...await vectorExact(), ...await dmgvParity(), ...await dmgvMovingEdge(), ...await dmgvFade(), ...await dmgGrain(), ...await dmgScratches(), ...await dmgPower(), ...await dmgvEdges(), ...await dmgUndriven(), ...await dmgDiffuse(), ...await crtParity(), ...await spotBloom(), ...await resizeCarry(), ...await cellParity(), ...await cellOptics()];
 }

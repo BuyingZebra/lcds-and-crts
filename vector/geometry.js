@@ -5,6 +5,9 @@
  *   shapePath(tag, attributes)      rect, circle, ellipse, line, polyline, polygon -> path data
  *   transformSubpaths(subs, m)      an affine matrix [a, b, c, d, e, f], as in SVG
  *   flatten(subs, tolerance)        curves -> polylines, no point further than tolerance from the curve
+ *   curvePieces(subs)               exact outline as pieces that only rise or only fall (for exact fills)
+ *   windingAt(pieces, x, y)         winding number at a point, from the exact pieces (the shader's twin)
+ *   pieceBands(pieces)              the pieces sorted into horizontal bands, so a point tests only its band's
  *   fanTriangles(polys)             triangles for a stencil fill (any shape, holes, either fill rule)
  *   convexTriangles(polys)          triangles for one convex outline, or null
  *   strokeTriangles(polys, stroke)  triangles covering a stroke: width, caps, joins, miter limit
@@ -277,6 +280,128 @@ export function flatten(subpaths, tolerance) {
   }
   return {points: clean, closed: s.closed};
  });
+}
+
+
+// ===========================================================================
+// Exact fills: the outline itself, in pieces that only rise or only fall
+// ===========================================================================
+
+/** Whether any subpath has a curve (a fill without curves is exact as triangles already). */
+export function hasCurves(subpaths) {
+ return subpaths.some(s => s.segs.some(g => g.type === 'C'));
+}
+
+/** Where a cubic's y turns (dy/dt = 0), strictly inside (0, 1), in order. */
+function yTurns(y0, y1, y2, y3) {
+ // dy/dt / 3 = a t^2 + b t + c
+ const a = -y0 + 3 * y1 - 3 * y2 + y3, b = 2 * (y0 - 2 * y1 + y2), c = y1 - y0, out = [];
+ if (Math.abs(a) < 1e-12 * (Math.abs(b) + Math.abs(c) + 1e-300)) { if (b !== 0) out.push(-c / b); }
+ else {
+  const d = b * b - 4 * a * c;
+  if (d >= 0) { const r = Math.sqrt(d), q = -0.5 * (b + Math.sign(b || 1) * r); out.push(q / a); if (q !== 0) out.push(c / q); }
+ }
+ return out.filter(t => t > 1e-9 && t < 1 - 1e-9).sort((u, v) => u - v);
+}
+
+/** de Casteljau split of a cubic at t: [left, right], each [p0, c1, c2, p3]. */
+function splitCubic(p0, c1, c2, p3, t) {
+ const l = (a, b) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
+ const a = l(p0, c1), b = l(c1, c2), c = l(c2, p3), ab = l(a, b), bc = l(b, c), m = l(ab, bc);
+ return [[p0, a, ab, m], [m, bc, c, p3]];
+}
+
+/** The fill's outline, exactly, as {lines: [x0,y0,x3,y3,...], cubics: [x0,y0,x3,y3,c1x,c1y,c2x,c2y,...]}:
+ * every subpath closed (a fill always is), every cubic cut where its y turns so each piece
+ * only rises or only falls (it then crosses any level at most once). Level pieces are dropped:
+ * they never cross a horizontal ray. Nothing is approximated: the pieces are the curve. */
+export function curvePieces(subpaths) {
+ const lines = [], cubics = [];
+ const line = (a, b) => { if (a[1] !== b[1]) lines.push(a[0], a[1], b[0], b[1]); };
+ for (const s of subpaths) {
+  let p = s.start;
+  for (const g of s.segs) {
+   if (g.type === 'L') line(p, g.p);
+   else {
+    let rest = [p, g.c1, g.c2, g.p], done = 0;
+    for (const t of yTurns(p[1], g.c1[1], g.c2[1], g.p[1])) {
+     const [left, right] = splitCubic(...rest, (t - done) / (1 - done));
+     done = t; rest = right;
+     if (left[0][1] !== left[3][1]) cubics.push(...left[0], ...left[3], ...left[1], ...left[2]);
+    }
+    // The turning points of a split piece are its own ends: pin its controls inside them
+    // (they may stray by rounding), so the piece truly only rises or only falls.
+    if (rest[0][1] !== rest[3][1]) cubics.push(...rest[0], ...rest[3], ...rest[1], ...rest[2]);
+   }
+   p = g.p;
+  }
+  line(p, s.start);
+ }
+ for (let i = 0; i < cubics.length; i += 8) {
+  const lo = Math.min(cubics[i + 1], cubics[i + 3]), hi = Math.max(cubics[i + 1], cubics[i + 3]);
+  cubics[i + 5] = Math.min(hi, Math.max(lo, cubics[i + 5]));
+  cubics[i + 7] = Math.min(hi, Math.max(lo, cubics[i + 7]));
+ }
+ return {lines, cubics};
+}
+
+/** Bisection steps that find where a piece crosses a level: t to 2^-24, float precision. */
+export const CROSSING_STEPS = 24;
+
+/** Winding number at (x, y) of the exact outline (curvePieces): a ray to +x, counting each
+ * piece that crosses it, rising +1, falling -1. A piece counts from its lower end, inclusive,
+ * to its upper end, exclusive, so a point level with a joint is counted once. */
+export function windingAt({lines, cubics}, x, y) {
+ let w = 0;
+ for (let i = 0; i < lines.length; i += 4) {
+  const [x0, y0, x3, y3] = lines.slice(i, i + 4), up = y3 > y0;
+  if (y < Math.min(y0, y3) || y >= Math.max(y0, y3)) continue;
+  const cx = x0 + (y - y0) * (x3 - x0) / (y3 - y0);
+  if (cx > x) w += up ? 1 : -1;
+ }
+ for (let i = 0; i < cubics.length; i += 8) {
+  const [x0, y0, x3, y3, x1, y1, x2, y2] = cubics.slice(i, i + 8), up = y3 > y0;
+  if (y < Math.min(y0, y3) || y >= Math.max(y0, y3)) continue;
+  if (x >= Math.max(x0, x1, x2, x3)) continue;
+  if (x < Math.min(x0, x1, x2, x3)) { w += up ? 1 : -1; continue; }
+  let lo = 0, hi = 1;
+  for (let k = 0; k < CROSSING_STEPS; k++) {
+   const t = (lo + hi) / 2, u = 1 - t, yt = u * u * u * y0 + 3 * u * u * t * y1 + 3 * u * t * t * y2 + t * t * t * y3;
+   if ((yt < y) === up) lo = t; else hi = t;
+  }
+  const t = (lo + hi) / 2, u = 1 - t, xt = u * u * u * x0 + 3 * u * u * t * x1 + 3 * u * t * t * x2 + t * t * t * x3;
+  if (xt > x) w += up ? 1 : -1;
+ }
+ return w;
+}
+
+
+/** Most bands a shape is cut into, and pieces per band aimed for. */
+const MAX_BANDS = 256, PIECES_PER_BAND = 4;
+
+/** The pieces in horizontal bands (Lengyel's Slug: a point tests only the pieces of its band):
+ * {y0, scale (bands per unit), count, bands: [{lines: [...], cubics: [...]}]}. A piece is listed
+ * in every band its height touches, and one band more each side, so a point whose band is
+ * found with a little rounding still meets every piece at its level. The winding is unchanged:
+ * a piece left out of a band never reaches that band's levels. */
+export function pieceBands({lines, cubics}) {
+ let y0 = Infinity, y1 = -Infinity;
+ for (let i = 0; i < lines.length; i += 4) { y0 = Math.min(y0, lines[i + 1], lines[i + 3]); y1 = Math.max(y1, lines[i + 1], lines[i + 3]); }
+ for (let i = 0; i < cubics.length; i += 8) { y0 = Math.min(y0, cubics[i + 1], cubics[i + 3]); y1 = Math.max(y1, cubics[i + 1], cubics[i + 3]); }
+ const n = lines.length / 4 + cubics.length / 8;
+ const count = !(y1 > y0) ? 1 : Math.max(1, Math.min(MAX_BANDS, Math.ceil(n / PIECES_PER_BAND)));
+ const scale = y1 > y0 ? count / (y1 - y0) : 0;
+ const bands = Array.from({length: count}, () => ({lines: [], cubics: []}));
+ const span = (a, b) => [Math.max(0, Math.floor((Math.min(a, b) - y0) * scale) - 1), Math.min(count - 1, Math.floor((Math.max(a, b) - y0) * scale) + 1)];
+ for (let i = 0; i < lines.length; i += 4) {
+  const [from, to] = span(lines[i + 1], lines[i + 3]);
+  for (let b = from; b <= to; b++) bands[b].lines.push(...lines.slice(i, i + 4));
+ }
+ for (let i = 0; i < cubics.length; i += 8) {
+  const [from, to] = span(cubics[i + 1], cubics[i + 3]);
+  for (let b = from; b <= to; b++) bands[b].cubics.push(...cubics.slice(i, i + 8));
+ }
+ return {y0: Number.isFinite(y0) ? y0 : 0, scale, count, bands};
 }
 
 

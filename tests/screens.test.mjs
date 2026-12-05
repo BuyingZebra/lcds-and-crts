@@ -388,6 +388,7 @@ describe('Curved face of the 5151 tube (Philips M31-336: 510 mm radius)',async()
 
 describe('Vector input: any SVG as exact shapes in four drive levels',async()=>{
  const G=await import('../vector/geometry.js');
+ const require_draw=await import('../vector/draw.js');
  const area=t=>{let a=0;for(let i=0;i<t.length;i+=6)a+=Math.abs((t[i+2]-t[i])*(t[i+5]-t[i+1])-(t[i+4]-t[i])*(t[i+3]-t[i+1]))/2;return a;};
  test('shapes kept on the GPU in their own units: moved by the matrix, the same triangles as built in panel dots',async()=>{
   const {shapeTriangles}=await import('../vector/draw.js');
@@ -426,6 +427,31 @@ describe('Vector input: any SVG as exact shapes in four drive levels',async()=>{
    const worst=Math.max(...c[0].points.map(p=>Math.abs(Math.hypot(...p)-10*scale)));
    assert.ok(worst<=.2+10*scale*1e-6,'scale '+scale+': '+worst);
   }
+ });
+ test('exact fills: curved outlines tested at each dot against the curve itself, no straightening',()=>{
+  // SVG arcs become cubics within 1e-7 of the radius (geometry.js arcToCubics); the winding at
+  // each point then follows the true circle, at any scale, with no flattening tolerance.
+  for(const scale of [1,1e3,1e6]){
+   const c=G.curvePieces(G.transformSubpaths(G.parsePath(G.shapePath('circle',{cx:'0',cy:'0',r:'10'})),[scale,0,0,scale,0,0]));
+   assert.equal(c.lines.length,0);
+   // Each piece only rises or only falls: its controls lie between its ends in y.
+   for(let i=0;i<c.cubics.length;i+=8){const lo=Math.min(c.cubics[i+1],c.cubics[i+3]),hi=Math.max(c.cubics[i+1],c.cubics[i+3]);
+    assert.ok(c.cubics[i+5]>=lo&&c.cubics[i+5]<=hi&&c.cubics[i+7]>=lo&&c.cubics[i+7]<=hi);}
+   let wrong=0;
+   for(let a=0;a<360;a+=7.3)for(const r of [9.999,10.001,5,0,11]){
+    const x=r*scale*Math.cos(a*Math.PI/180),y=r*scale*Math.sin(a*Math.PI/180);
+    if((G.windingAt(c,x,y)!==0)!==(r<10))wrong++;
+   }
+   assert.equal(wrong,0,'scale '+scale);
+  }
+  // A hole: evenodd leaves it empty; same-direction outlines under nonzero fill it.
+  const ring=G.curvePieces(G.parsePath('M24 30a12 12 0 1 0 0.001 0ZM24 36a6 6 0 1 0 0.001 0Z'));
+  assert.equal(G.windingAt(ring,24,42)&1,0);assert.equal(Math.abs(G.windingAt(ring,24,33)),1);
+  assert.equal(Math.abs(G.windingAt(ring,24,42)),2);assert.equal(G.windingAt(ring,0,0),0);
+  // Only curved fills take the exact path; straight outlines stay triangles (already exact).
+  const {shapeTriangles}=require_draw;
+  assert.ok(shapeTriangles({fill:{subpaths:G.parsePath('M0 0a5 5 0 1 0 0.001 0Z'),rule:'nonzero',value:1},stroke:null},.1,true).pieces);
+  assert.equal(shapeTriangles({fill:{subpaths:G.parsePath('M0 0H10V10H0ZM2 2H8V8H2Z'),rule:'evenodd',value:1},stroke:null},.1,true).pieces,null);
  });
  test('basic shapes: rounded rect area, convex fast path, self-crossing stars are not convex',()=>{
   const rr=G.flatten(G.parsePath(G.shapePath('rect',{x:'0',y:'0',width:'20',height:'10',rx:'2'})),1e-4);
