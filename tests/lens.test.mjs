@@ -63,15 +63,14 @@ describe('The frame: presentation, styled like the page\'s cards (v0.57.0)', () 
   for (const name of ['optics/lens.js', 'app/lens-mount.js', 'index.html', 'panels/dmg-01/definition.js', 'app/controls.js', 'tools/dmg01_profile.mjs'])
    assert.doesNotMatch(read(name), /power.?light|power_led|createPowerLight|lens-label/i, name);
  });
- test('the cards and the frame share one set of effects: edge, bevel highlight, drop shadow', () => {
+ test('the frame is a plain container in the Info button\'s dark: no edge, highlight or drop shadow (v0.62.1)', () => {
   const rule = sel => html.match(new RegExp('\\n' + sel.replace(/[.:]/g, '\\$&') + '\\{([^}]*)\\}'))?.[1] ?? '';
-  for (const v of ['--card-border', '--card-bevel', '--card-drop']) assert.match(html, new RegExp(v + ':'), v + ' defined once');
-  assert.match(rule('.card'), /border:var\(--card-border\)/);
-  assert.match(rule('.card'), /box-shadow:var\(--card-bevel\),var\(--card-drop\)/);
-  assert.match(rule('.lens-mount'), /box-shadow:var\(--card-drop\)/);
   assert.match(rule('.lens-mount'), /background:var\(--dark\)/, 'the page\'s dark');
-  assert.match(rule('.lens-mount::after'), /border:var\(--card-border\)/);
-  assert.match(rule('.lens-mount::after'), /box-shadow:var\(--card-bevel\)/);
+  assert.match(rule('.info-btn'), /background:var\(--dark\)/, 'the same dark as the Info button');
+  assert.doesNotMatch(rule('.lens-mount'), /box-shadow|border/);
+  assert.doesNotMatch(html, /\.lens-mount::after/);
+  // The cards keep their own edge, highlight and drop shadow.
+  assert.match(rule('.card'), /box-shadow:var\(--card-bevel\),var\(--card-drop\)/);
  });
  test('the frame is not drawn on the GPU and does not follow the screen\'s light', () => {
   const lens = read('optics/lens.js'), mount = read('app/lens-mount.js');

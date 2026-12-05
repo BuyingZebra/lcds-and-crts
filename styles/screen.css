@@ -12,11 +12,10 @@ body.crt #stage.framed{background:none}
 body.crt #bezel{padding:var(--space-4);border-radius:var(--radius-xl);background:var(--case-crt);
  box-shadow:inset 0 1px 0 var(--glint-soft),inset 0 0 0 2px var(--shade-4),calc(var(--shadow-x,0)*6px) calc(var(--shadow-y,1)*6px) 14px var(--shade-3)}
 body.crt #panel{border-radius:var(--radius-m);box-shadow:0 0 0 2px var(--shade-5)}
-/* A screen in its frame (app/lens-mount.js): the frame is a card in the page's dark, with the cards'
-   edge, bevel highlight and drop shadow (the --card-* values); the screen's canvas sits in its window.
+/* A screen in its frame (app/lens-mount.js): a plain container in the page's dark, the Info button's
+   colour, with no edge, highlight or drop shadow (v0.62.1); the screen's canvas sits in its window.
    app/lens-mount.js sets the size and the corners. Presentation only: the screen's light never touches it. */
-.lens-mount{position:relative;line-height:0;background:var(--dark);box-shadow:var(--card-drop)}
-.lens-mount::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;border:var(--card-border);box-shadow:var(--card-bevel);pointer-events:none}
+.lens-mount{position:relative;line-height:0;background:var(--dark)}
 /* Under a lens the print is the frame: no case around it */
 #bezel:has(.lens-mount){padding:0;background:none;box-shadow:none;border-radius:0}
 #bezel canvas.lens-screen,.cell-box canvas.lens-screen{position:absolute;border-radius:0;box-shadow:none;margin:0}
