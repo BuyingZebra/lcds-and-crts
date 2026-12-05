@@ -68,7 +68,7 @@ The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-di
 
 The screen's glare and scratches use one eye, one light and one set of scratches across the whole lens; only the window shows them now.
 
-**Vector input.** Any SVG in, behaviour and colour out. Every paint must be one of the greys 255, 170, 85 or 0 at full opacity; each is looked up to its drive level, never rounded. Anything else (another grey, a colour, a gradient, partial opacity, text not converted to outlines, `<use>`, clipping, masks, dashes) is refused with the reasons shown. Shapes are drawn on the GPU at up to 4 × 4 points per screen pixel; every point keeps its own 16-bit crystal state, so a moving edge leaves each point its own history. One ion charge per pixel.
+**Vector input.** Any SVG in, behaviour and colour out. Every paint must be one of the greys 255, 170, 85 or 0 at full opacity; each is looked up to its drive level, never rounded. Anything else (another grey, a colour, a gradient, partial opacity, text not converted to outlines, `<use>`, clipping, masks, dashes) is refused with the reasons shown. Shapes are drawn on the GPU at up to 4 × 4 points per screen pixel (at most 2 × 2 on phones and tablets, from v0.60.0); every point keeps its own 16-bit crystal state, so a moving edge leaves each point its own history. One ion charge per pixel.
 
 ## The original panel (Info tab)
 
@@ -190,5 +190,7 @@ v0.58.12: original hanging GOAL sign and chain metatiles $58/$59/$5A/$5B from in
 
 v0.58.13: speed only, no visible change. On screens faster than the panel's 59.73 Hz (most 90–144 Hz phones and laptops), the DMG-01 LCD screen skips redrawing the shapes and the light fields on display frames where no DMG frame is due, since nothing they feed changes then. Every frame checked pixel for pixel against v0.58.12 at 120 Hz, including light and shadow changes mid-run; about a third less GPU work per frame at 120 Hz, unchanged at 60 Hz. Added .gitignore; removed a committed Python cache file.
 
+
+v0.60.0: phones and tablets (touch as the main pointer) draw at most 2 × 2 points per pixel instead of 3 × 3 or 4 × 4. Owner-approved visible change: about 2.3× less crystal work; compared with 3 × 3, 13% of pixels change, 0.16% by more than 8 of 255 codes (largest 17), all along shape edges. Laptops and desktops unchanged (checked frame-identical). The report shows `pointsCap`.
 
 v0.59.0: speed only, no visible change: less GPU work, so less heat. The DMG-01 LCD screen now works only where the picture can change: shapes redrawn only where an item changed; the crystal update, room-light blur and lamp shadow run by 8 × 8-pixel tiles, only on tiles whose state is not yet bit-for-bit settled or whose light changed; the picture is not redrawn when nothing it reads changed; out of sight the light and picture wait while the panel runs on. About 4× less GPU work per frame at phone density on a software GPU (1020 → 259 ms), 2.5× at 2×. Checked frame by frame against v0.58.13: identical on 365 frames of the default script and 1340 frames of a long run (tests/frame-hashes.mjs, new). The diagnostic report now shows how many tiles run, update ions only, or rest. Proven identical on a software GPU only.

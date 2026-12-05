@@ -86,7 +86,10 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
     canvas.replaceWith(fresh);
     canvas = fresh;
    }
-   renderer = kind.createRenderer(canvas, {profile, widthMm: PANEL.w, heightMm: PANEL.h, ...lens});
+   // Phones and tablets (a touch screen as the main pointer) draw at most 2 x 2 points per pixel
+   // (v0.60.0, owner-approved): about 2.3 times less crystal work, edges within a few codes.
+   const maxPoints = globalThis.matchMedia?.('(pointer: coarse)').matches ? 2 : undefined;
+   renderer = kind.createRenderer(canvas, {profile, widthMm: PANEL.w, heightMm: PANEL.h, maxPoints, ...lens});
    if (lens) mount = createLensMount(holder, canvas, profile, PANEL_MM);
    fit();
   }

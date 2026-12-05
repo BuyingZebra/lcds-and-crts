@@ -18,7 +18,7 @@ import {lensScratches, uploadScratches, MAX_PER_CELL} from '../../optics/scratch
 import {UPDATE_FS, ENTRY_FS, BLUR_FS, DISPLAY_FS, TILES_FS, DILATE_FS, TILE_VERT, MAX_POINTS, TILE, RUN, ION} from './shaders.js';
 import {createVectorPainter} from '../../vector/draw.js';
 
-export const VERSION = '0.14.0';
+export const VERSION = '0.15.0';
 
 const MAX_STEPS_PER_FRAME = 8;     // DMG frames advanced in one display frame, at most
 const POINT_PITCH_MM = .025;       // points no further apart than this on the panel (40 per mm)
@@ -54,7 +54,7 @@ function sameScene(a, b) {
  * rest is an undriven strip of LCD that rests unpowered, whatever the drive.
  * lens: {offsetMm: [x, y], sizeMm: [w, h]}: where the canvas sits on the lens
  * and the lens's size, so the lens scratches are the same set as the frame's. */
-export function createRenderer(canvas, {profile: initialProfile, widthMm, heightMm, maxPixels = 6e6, bezelLipMm = 1, active = null, lens = null} = {}) {
+export function createRenderer(canvas, {profile: initialProfile, widthMm, heightMm, maxPixels = 6e6, maxPoints = MAX_POINTS, bezelLipMm = 1, active = null, lens = null} = {}) {
  const activeMm = active ?? {x: 0, y: 0, w: widthMm, h: heightMm};
  const lensOffset = lens?.offsetMm ?? [0, 0], lensSize = lens?.sizeMm ?? [widthMm, heightMm];
  // The frame printed on the lens's underside sits an air gap above the LCD.
@@ -189,7 +189,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
 
  /** Points per pixel for the current size: fine enough, within the limits. */
  function pointsFor(W, H) {
-  let n = clamp(Math.ceil(1 / (POINT_PITCH_MM * surface.pxPerMm)), 1, MAX_POINTS);
+  let n = clamp(Math.ceil(1 / (POINT_PITCH_MM * surface.pxPerMm)), 1, clamp(Math.floor(maxPoints) || MAX_POINTS, 1, MAX_POINTS));
   while (n > 1 && (W * n > gpu.maxTextureSize || H * n > gpu.maxTextureSize || W * H * n * n > POINT_BUDGET)) n--;
   return n;
  }
@@ -644,7 +644,7 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
   info() {
    return {lampSamples: lampSampleCount, version: VERSION, stateFormat: 'per point: 16-bit state, 2-bit level; per pixel: ion charge', retention: true,
     width: surface.W, height: surface.H, pxPerMm: surface.pxPerMm, fps: meter.fps, input: 'vector',
-    dotsPerPixel: points, dotPitchUm: 1000 / (surface.pxPerMm * points), pointsPerPixel: points,
+    dotsPerPixel: points, pointsCap: clamp(Math.floor(maxPoints) || MAX_POINTS, 1, MAX_POINTS), dotPitchUm: 1000 / (surface.pxPerMm * points), pointsPerPixel: points,
     // Per pixel: two state sets ((16 or 32) + 8 + 16 bytes), five light fields (8 each), points (1 byte + 1 stencil each).
     gpuMemoryMB: surface.W * surface.H * (2 * ((points * points > 8 ? 32 : 16) + 24) + 5 * 8 + points * points * 2) / 1048576,
     vector: res?.painter.stats};

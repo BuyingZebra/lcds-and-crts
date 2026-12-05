@@ -50,7 +50,7 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 
 ## Speed (v0.59.0)
 
-The owner's main complaint is heat. The DMG-01 LCD renderer works by 8 px tiles (README, Speed): run / ion only / still, light fields only where the shown light changed, shapes only where items changed, no redraw when unchanged, light and picture paused out of sight. Remaining cost: tiles along shape edges run while their pixel's single ion charge settles (minutes). Ideas that would change pixels, not done, for the owner to decide: room-light blur at half resolution; fully pausing the panel out of sight.
+The owner's main complaint is heat. The DMG-01 LCD renderer works by 8 px tiles (README, Speed): run / ion only / still, light fields only where the shown light changed, shapes only where items changed, no redraw when unchanged, light and picture paused out of sight. Remaining cost: tiles along shape edges run while their pixel's single ion charge settles (minutes). Phones and tablets (`(pointer: coarse)`) are capped at 2 × 2 points per pixel (v0.60.0, owner-approved, `maxPoints` in `app/stage.js`). Ideas that would change pixels, not done, for the owner to decide: room-light blur at half resolution; fully pausing the panel out of sight.
 
 ## Open items
 
