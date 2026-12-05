@@ -14,8 +14,10 @@
  * overlaps, self-crossing, either fill rule) by stencil-then-cover: count the
  * windings at each dot in the stencil buffer, then paint where the rule says
  * inside. Strokes: triangles from geometry.js, all of one value.
- * Curves are flattened to within a fifth of a dot, so the shapes stay exact at
- * any panel resolution. Output: r = drive level / 3 (0 white .. 1 black).
+ * Fills with curves are exact (v0.61.0): the straightened outline (within a fifth of
+ * a dot) fills the stencil except a strip along the curves, where each dot counts the
+ * true curve's crossings (EXACT_FRAG; twin geometry.js windingAt). Stroke curves are
+ * still flattened to within a fifth of a dot. Output: r = drive level / 3 (0 white .. 1 black).
  *
  * Speed: each shape's triangles are built once, in the shape's own units, and
  * kept on the GPU; the matrix is applied there, per shape. A shape is rebuilt
