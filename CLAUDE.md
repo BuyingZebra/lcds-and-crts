@@ -31,6 +31,8 @@ Physically based simulations of real screens, moving toward a professional produ
 - Viewing-angle effects are an artistic option, not a requirement.
 - Be honest when an effect turns out negligible or wrong, and correct earlier claims.
 - **Flag risks before shipping, not after.** Before a visible change goes live, tell the owner what it will look like at each setting and which parts are physics, measured, fitted or assumed.
+- **Answer questions first; change nothing unasked.** When the owner asks a question, answer it and wait. Make no change they did not ask for (owner, 2026-12-05, after v0.62.1 shipped before their question was answered).
+- **Research every open question thoroughly, without exception** (owner: "any unanswered questions should be researched 1000% without question", 2026-12-05). Before answering or deciding, find the real evidence: photos and videos of real units, measurements, datasheets, patents, repair and restoration write-ups, other emulators' sources. Measure photos yourself where possible. Say plainly what each source shows, how reliable it is, and what remains unknown.
 - They review on a phone and on a laptop (AMD Radeon). The Info tab's **Copy report** button produces the diagnostic report they paste back.
 - **Push to `main` by default** (the owner's standing instruction, 2026-11-28): every finished change goes live on `main` so they can review it on the site. They will say when a change should wait; then use a branch. Push checkpoints during long work.
 
