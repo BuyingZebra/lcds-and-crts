@@ -1,0 +1,30 @@
+/* The screen on the page: well, case, frame (lens mount), errors; the original panel in Info. */
+/* ---------- The screen ---------- */
+#stage{position:relative;height:min(64vh,620px);height:min(64svh,620px);min-height:320px;display:grid;place-items:center;
+ border-radius:14px;background:var(--well);box-shadow:inset 0 2px 6px #4a3c2a26,inset 0 0 0 1.5px var(--card-edge)}
+#bezel{padding:9px;border-radius:10px;line-height:0;background:linear-gradient(165deg,#cfc9be,#b9b2a6);
+ box-shadow:inset 0 1px 0 #fff9,inset 0 -1px 0 #0002,calc(var(--shadow-x,0)*2px) calc(var(--shadow-y,1)*2px) 4px #0002}
+#panel{display:block;border-radius:3px;box-shadow:0 0 0 1px #0004}
+body.crt #stage{background:#d9d3c9}
+/* Framed: the screen and its frame fill the card's width; no well around them (app/stage.js sets the height) */
+#stage.framed{min-height:0;background:none;box-shadow:none;border-radius:0}
+body.crt #stage.framed{background:none}
+body.crt #bezel{padding:14px;border-radius:22px;background:linear-gradient(160deg,#4a4744,#252321 70%);
+ box-shadow:inset 0 1px 0 #ffffff26,inset 0 0 0 2px #0006,calc(var(--shadow-x,0)*6px) calc(var(--shadow-y,1)*6px) 14px #0004}
+body.crt #panel{border-radius:8px;box-shadow:0 0 0 2px #000a}
+/* A screen in its frame (app/lens-mount.js): the frame is a card in the page's dark, with the cards'
+   edge, bevel highlight and drop shadow (the --card-* values); the screen's canvas sits in its window.
+   app/lens-mount.js sets the size and the corners. Presentation only: the screen's light never touches it. */
+.lens-mount{position:relative;line-height:0;background:var(--dark);box-shadow:var(--card-drop)}
+.lens-mount::after{content:"";position:absolute;inset:0;z-index:1;border-radius:inherit;border:var(--card-border);box-shadow:var(--card-bevel);pointer-events:none}
+/* Under a lens the print is the frame: no case around it */
+#bezel:has(.lens-mount){padding:0;background:none;box-shadow:none;border-radius:0}
+#bezel canvas.lens-screen,.cell-box canvas.lens-screen{position:absolute;border-radius:0;box-shadow:none;margin:0}
+#error{position:absolute;inset:auto 12px 50% 12px;margin:0;padding:12px;border-radius:10px;background:#f6d9d2;color:#6b1d10;line-height:1.4}
+
+
+/* ---------- The original panel (Info) ---------- */
+.cells{margin:14px 0 4px}
+.cell-box{margin-top:8px;line-height:0}
+.cell-box .lens-mount{margin:0 auto}
+.cell-box canvas{display:block;margin:0 auto}

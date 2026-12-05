@@ -3,7 +3,7 @@
  * every shipped file in ASSETS (a test checks that too). */
 'use strict';
 
-const VERSION = '0.61.0';
+const VERSION = '0.61.1';
 const CACHE_PREFIX = 'lcds-and-crts-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 
@@ -16,6 +16,16 @@ const ASSETS = Object.freeze([
  './icon-192.png',
  './icon-512.png',
  './apple-touch-icon.png',
+ // ---- Styles (cascade order)
+ './styles/tokens.css',
+ './styles/base.css',
+ './styles/header.css',
+ './styles/segmented.css',
+ './styles/card.css',
+ './styles/screen.css',
+ './styles/controls.css',
+ './styles/info.css',
+ './styles/wide.css',
  // ---- Fonts (licences in fonts/)
  './fonts/DejaVuSansMono.woff',
  './fonts/DejaVuSansMono-Bold.woff',

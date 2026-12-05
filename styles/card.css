@@ -1,0 +1,22 @@
+/* Cards and their heads, the Info button, labels and fields. */
+/* ---------- Cards ---------- */
+.card{background:var(--card);border:var(--card-border);border-radius:18px;padding:16px;
+ box-shadow:var(--card-bevel),var(--card-drop)}
+.card+.card{margin-top:12px}
+.card-head{display:flex;align-items:center;gap:12px;margin-bottom:12px}
+.card-head h2{margin:0;font-size:30px;line-height:1;font-weight:800;letter-spacing:.06em;position:relative;padding-bottom:8px}
+.card-head h2::after{content:"";position:absolute;left:2px;bottom:0;width:54px;height:4px;border-radius:1px;
+ background:linear-gradient(90deg,var(--red) 0 30%,transparent 30% 35%,var(--orange) 35% 65%,transparent 65% 70%,var(--stone) 70%);transform:skewX(-22deg)}
+.card-head .sub{border-left:1.5px solid var(--line);padding-left:12px;font-size:10.5px;letter-spacing:.14em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase;line-height:1.6;min-width:0}
+/* The Info button (and its close twin in Info): black like the page's selected buttons */
+.info-btn{margin-left:auto;flex:none;display:grid;place-items:center;width:38px;height:38px;padding:0;border:0;border-radius:10px;
+ background:var(--dark);color:var(--dark-ink);box-shadow:0 1px 2px #0003;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:background .15s,transform .15s}
+.info-btn svg{width:20px;height:20px}
+.info-btn:hover{background:#2c2b29}
+.info-btn:active{transform:scale(.94)}
+.info-btn:focus-visible{outline:2px solid var(--orange);outline-offset:2px}
+.info-head{display:flex;align-items:center;gap:12px;margin-bottom:8px}
+.label{display:block;font-size:11px;letter-spacing:.18em;text-transform:uppercase;color:var(--ink);margin:0 0 7px}
+.field{margin-top:14px}
+#profiles{flex-wrap:wrap}
+#profiles button{flex:1 1 30%;font-size:11px;letter-spacing:.12em;padding:6px 8px}

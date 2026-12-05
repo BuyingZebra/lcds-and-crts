@@ -29,7 +29,8 @@ describe('Packaging',()=>{
   for(const file of shipped)assert.ok(assets.includes(file),file+' is not precached');
  });
  test('text uses only the bundled fonts, each with its licence',()=>{
-  const html=read('index.html');
+  // The page and every stylesheet (styles/, where the fonts are declared).
+  const html=[read('index.html'),...fs.readdirSync(root+'styles').map(f=>read('styles/'+f))].join('\n');
   assert.match(html,/--mono:"Page Mono",monospace;/);
   assert.doesNotMatch(html,/system-ui|ui-monospace|Menlo|Consolas/);
   for(const f of ['DejaVuSansMono.woff','DejaVuSansMono-Bold.woff','Inter-Regular.woff'])assert.ok(fs.existsSync(root+'fonts/'+f),f);

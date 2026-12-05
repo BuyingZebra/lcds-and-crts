@@ -1,0 +1,16 @@
+/* Design tokens: fonts, colours, the cards' look. Every other file uses these names. */
+/* Bundled fonts, so the page and the screens look the same on every device (fonts/, licences beside them). */
+@font-face{font-family:"Page Mono";src:url(../fonts/DejaVuSansMono.woff) format("woff");font-weight:100 600;font-display:block}
+@font-face{font-family:"Page Mono";src:url(../fonts/DejaVuSansMono-Bold.woff) format("woff");font-weight:700 900;font-display:block}
+@font-face{font-family:"Page Sans";src:url(../fonts/Inter-Regular.woff) format("woff");font-display:block}
+:root{
+ --bg:#e8e3da;--card:#efebe4;--card-edge:#d5cfc4;--well:#e2ddd3;
+ --ink:#2a2927;--muted:#6f6b64;--line:#c9c2b6;
+ --dark:#3a3936;--dark-ink:#f3efe8;
+ /* The cards' look, shared with the screen's frame (.lens-mount) so the page stays one style */
+ --card-border:1.5px solid var(--card-edge);--card-bevel:inset 0 1px 0 #fff8;--card-drop:0 6px 18px #5a4a3214;
+ --red:#cf4a2c;--orange:#e5892b;--stone:#b5aea2;
+ --mono:"Page Mono",monospace;
+ --sans:"Page Sans",sans-serif;
+ color-scheme:light
+}

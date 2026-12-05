@@ -55,7 +55,8 @@ describe('The lens print, fitted around each panel', () => {
 });
 
 describe('The frame: presentation, styled like the page\'s cards (v0.57.0)', () => {
- const html = read('index.html');
+ // The page and its stylesheets (styles/).
+ const html = [read('index.html'), ...fs.readdirSync(new URL('../styles/', import.meta.url)).sort().map(f => read('styles/' + f))].join('\n');
  test('no power light: not in the profile, the frames, the page or the code', () => {
   assert.equal(P.power_led, undefined);
   for (const style of Object.values(P.lens.print.frames)) assert.equal(style.power_light, undefined);

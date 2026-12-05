@@ -1,0 +1,14 @@
+/* Wide screens (900 px and up): screen and controls side by side. Loaded last: it overrides the rules above. */
+/* ---------- Wide screens: screen and controls side by side ---------- */
+@media (min-width:900px){
+ .wrap{max-width:1080px}
+ #demoView{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(320px,1fr);gap:14px;align-items:start}
+ #demoView[hidden]{display:none}
+ .family{grid-column:1/-1;justify-self:center;width:420px;margin:0}
+ #demoView .card+.card{margin-top:0}
+ #stage{height:calc(100vh - 400px);height:calc(100svh - 400px);min-height:400px}
+ #infoView{max-width:760px;margin:14px auto 0}
+ dl{grid-template-columns:minmax(160px,34%) 1fr;gap:6px 16px}
+ dt{margin-top:0;padding-top:2px}
+ .figs{grid-template-columns:1fr 1fr}
+}

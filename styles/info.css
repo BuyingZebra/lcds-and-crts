@@ -1,0 +1,34 @@
+/* Info: facts, figures, the diagnostic report. */
+/* ---------- Info ---------- */
+#infoView{margin-top:14px}
+#infoView h2{margin:0;font-size:15px;letter-spacing:.08em;text-transform:uppercase}
+dl{display:grid;grid-template-columns:1fr;gap:2px;margin:12px 0 0}
+dt{font-size:10.5px;letter-spacing:.16em;text-transform:uppercase;color:var(--muted);margin-top:10px}
+dd{margin:0;font-family:var(--sans);font-size:13.5px;line-height:1.45}
+#status{color:var(--muted);font-size:11px;letter-spacing:.04em;margin-top:12px;overflow-wrap:anywhere}
+/* ---------- Info figures (screens/<kind>/figures.js) ---------- */
+.figs{display:grid;grid-template-columns:1fr;gap:12px;margin:14px 0 4px}
+.figs[hidden]{display:none}
+.fig{margin:0;padding:12px;border:1.5px solid var(--line);border-radius:14px;background:var(--well);min-width:0}
+.fig h3{margin:0 0 8px;font-size:11px;letter-spacing:.16em;text-transform:uppercase;font-weight:normal}
+.fig-art svg{display:block;width:100%;height:auto;max-height:340px;font-family:var(--mono)}
+.fig figcaption{margin-top:8px;font-family:var(--sans);font-size:12.5px;line-height:1.45;color:var(--muted)}
+.fig-label{font-size:10px;fill:var(--ink)}
+.fig-note{font-size:8.5px;fill:var(--muted)}
+.fig-mark{stroke:var(--ink);stroke-width:1.5}
+.fig-grid{stroke:var(--line);stroke-width:1}
+.fig-dash{stroke-dasharray:3 3}
+.fig-line-a,.fig-line-b{fill:none;stroke-width:2;stroke-linejoin:round;stroke-linecap:round}
+.fig-line-a{stroke:var(--ink)}
+.fig-line-b{stroke:var(--red)}
+.fig-hit{fill:transparent}
+.fig-hit:hover{fill:var(--ink);fill-opacity:.25}
+.fig-lens{fill:#d9e4e8;stroke:#a9b6ba}
+.fig-air{fill:var(--card)}
+.fig-pol{fill:#6f6b64}
+.fig-glass{fill:#cfe0dc;stroke:#a8bab5}
+.fig-lc{fill:#759833}
+.fig-refl{fill:#b9b4aa;stroke:#8d887e}
+.fig-ray{fill:none;stroke:var(--orange);stroke-width:2;stroke-linejoin:round}
+
+#reportText{width:100%;margin-top:10px;font:11px/1.4 var(--mono)}
