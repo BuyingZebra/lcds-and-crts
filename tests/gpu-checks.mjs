@@ -18,7 +18,7 @@ import {lampShare, diffuseShare} from '../optics/room.js';
 /** A light as the measured colours were lit: the lamp alone (no diffuse bounces, whose
  * frame shading has its own check, dmgDiffuse) with its slant dimming undone, so checks
  * against the measured colours compare like with like. */
-const measured = light => { const l = {...light, diffuse: 0}; return {...l, exposure: 1 / (lampShare(l) + diffuseShare(l))}; };
+const measured = light => { const l = {...light, diffuse: 0, even: light.even ?? false}; return {...l, exposure: 1 / (lampShare(l) + diffuseShare(l))}; };
 
 const PANEL = {w: 48, h: 92};
 const CSS = [130, 250];
