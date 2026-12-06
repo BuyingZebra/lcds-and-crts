@@ -3,7 +3,7 @@
  * every shipped file in ASSETS (a test checks that too). */
 'use strict';
 
-const VERSION = '0.62.3';
+const VERSION = '0.62.4';
 const CACHE_PREFIX = 'lcds-and-crts-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 

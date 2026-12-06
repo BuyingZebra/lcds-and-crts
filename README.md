@@ -193,6 +193,8 @@ v0.58.12: original hanging GOAL sign and chain metatiles $58/$59/$5A/$5B from in
 v0.58.13: speed only, no visible change. On screens faster than the panel's 59.73 Hz (most 90–144 Hz phones and laptops), the DMG-01 LCD screen skips redrawing the shapes and the light fields on display frames where no DMG frame is due, since nothing they feed changes then. Every frame checked pixel for pixel against v0.58.12 at 120 Hz, including light and shadow changes mid-run; about a third less GPU work per frame at 120 Hz, unchanged at 60 Hz. Added .gitignore; removed a committed Python cache file.
 
 
+v0.62.4: every screen takes its height from the same scale as its width, in device pixels (`gpu/webgl.js` `fit`). Rounding width and height separately in page pixels could leave up to a page pixel of extra panel at the bottom, which widened the undriven strip there (on an iPhone 15 Pro Max 8 device pixels at the bottom against 4 on the other sides). Now every side is within a device pixel.
+
 v0.62.3: the undriven strip is exactly one cell on every side, from Nintendo's documented cell size: 0.294 mm at the sides, 0.299 mm top and bottom (was 0.3 mm all round). Invisible difference (0.006 mm); the strip now follows the documented figures, not a typed-in number. The Info tab's frame entry now describes the plain frame (it still described the v0.57 card style).
 
 v0.62.2: the undriven strip round the dots is 0.3 mm on every side (it was 0.3 mm at the sides, 0.4 mm top and bottom, from a window measurement too rough to tell the two apart); the window is 47.6 × 43.6 mm.

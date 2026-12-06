@@ -306,9 +306,14 @@ export function createSurface(canvas, {widthMm, heightMm, maxPixels = 3e6, dotBu
   // The display's full pixel density (zooming in spends the same screen area on
   // fewer page pixels), within a pixel budget and the texture limit.
   const ratio = Math.max(1, Math.min(dpr || 1, Math.sqrt(maxPixels / (outW * outH)), maxTextureSize / outW, maxTextureSize / outH));
-  const pw = Math.round(outW * ratio), ph = Math.round(outH * ratio), dots = dotsFor(pw, ph, maxTextureSize);
+  // The height follows the width's scale in device pixels (v0.62.4): rounding the two
+  // separately in page pixels left up to a page pixel of extra panel at the bottom
+  // (3 device pixels on a phone), which widened the undriven strip there. Now the
+  // panel is within half a device pixel of its true shape; the CSS height may be a
+  // fraction of a page pixel, so one buffer pixel still covers one device pixel.
+  const pw = Math.round(outW * ratio), ph = Math.max(1, Math.round(heightMm * pw / widthMm)), dots = dotsFor(pw, ph, maxTextureSize);
   canvas.style.width = outW + 'px';
-  canvas.style.height = outH + 'px';
+  canvas.style.height = ph / ratio + 'px';
   const changed = pw !== size.W || ph !== size.H || dots !== size.dots;
   if (changed) {
    size.W = pw;
@@ -321,7 +326,7 @@ export function createSurface(canvas, {widthMm, heightMm, maxPixels = 3e6, dotBu
    content.height = canvasContent ? ph * dots : 1;
    size.pxPerMm = pw / widthMm;
   }
-  return {width: outW, height: outH, pxPerMm: size.pxPerMm, changed};
+  return {width: outW, height: ph / ratio, pxPerMm: size.pxPerMm, changed};
  }
 
  /** Device pixel (GL rows, bottom up) for a point in panel millimetres. */
