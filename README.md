@@ -197,6 +197,8 @@ v0.62.4: every screen takes its height from the same scale as its width, in devi
 
 v0.63.0: one set of page rules (fonts, sizes, colours, spacing, corners). All reading text (hints, notes, captions, the Info list) is 14 px with one line spacing (1.45); labels use 1.4. Info figures are drawn one figure unit to one page pixel, so their text is the page's 11.7 px labels and 9.7 px notes on every screen (it was 6 to 14 px on a phone). The Info head uses the same title style as the screen cards. Card edges are one shade, inner boxes and buttons a lighter one. The frame's ordinary corners use the page's 14 px card corner; the lens's big corner stays to scale. On phones the version sits under the tag line instead of wrapping onto its own row. Page styling only: no change to the screens' physics or pixels.
 
+v0.63.1: the Reset settings and Copy report buttons take the Info button's treatment: the page's dark with light text, a raised shadow and the same hover colour.
+
 v0.62.3: the undriven strip is exactly one cell on every side, from Nintendo's documented cell size: 0.294 mm at the sides, 0.299 mm top and bottom (was 0.3 mm all round). Invisible difference (0.006 mm); the strip now follows the documented figures, not a typed-in number. The Info tab's frame entry now describes the plain frame (it still described the v0.57 card style).
 
 v0.62.2: the undriven strip round the dots is 0.3 mm on every side (it was 0.3 mm at the sides, 0.4 mm top and bottom, from a window measurement too rough to tell the two apart); the window is 47.6 × 43.6 mm.

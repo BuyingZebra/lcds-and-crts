@@ -35,7 +35,7 @@
  --card:var(--paper-1);          /* cards */
  --well:var(--paper-3);          /* insets: segmented controls, figures, buttons */
  --card-edge:var(--paper-6);     /* edges of what sits on the page: cards, the screen switch (the stronger edge) */
- --box-edge:var(--paper-4);      /* edges of boxes inside a card: figures, buttons, the screen's well */
+ --box-edge:var(--paper-4);      /* edges of boxes inside a card: figures and the screen's well */
  --track:var(--paper-5);         /* slider tracks */
  --line:var(--paper-6);          /* dividers, outlines */
  --stone:var(--paper-8);         /* the third brand stripe, a switch that is off */
