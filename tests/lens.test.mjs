@@ -5,7 +5,7 @@ import {describe, test} from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import {fileURLToPath} from 'node:url';
-import {lensGeometry, onActiveArea} from '../optics/lens.js';
+import {lensGeometry, onActiveArea, stripMm} from '../optics/lens.js';
 import {PANEL} from '../content/scenes.js';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
@@ -34,11 +34,15 @@ describe('The lens print, fitted around each panel', () => {
  });
 
  test('the dots are centred in the window, with an undriven strip around them', () => {
-  near(cells.active.x, .3, 1e-9, 'left strip');
-  near(cells.active.y, .3, 1e-9, 'top strip: the same as the sides (owner, v0.62.2)');
-  near(cells.window.w, 47.6, 1e-9, 'the real window width');
-  near(cells.window.h, 43.6, 1e-9, 'the height: within the measured 43.8 mm +/- 0.5 mm');
-  assert.ok(Math.abs(cells.window.h - P.lens.print.photo.window_mm[1]) <= .5);
+  // One cell on every side (owner, v0.62.3): the pitch from Nintendo's 47 x 43 mm and 160 x 144 dots.
+  near(cells.active.x, 47 / 160, 1e-9, 'left strip: one cell pitch');
+  near(cells.active.y, 43 / 144, 1e-9, 'top strip: one cell pitch');
+  near(cells.window.w, 47 + 2 * 47 / 160, 1e-9, 'the window: 162 cells wide');
+  near(cells.window.h, 43 + 2 * 43 / 144, 1e-9, 'the window: 146 cells tall');
+  assert.deepEqual(stripMm(P), [cells.active.x, cells.active.y]);
+  near(vector.active.x, 47 / 160, 1e-9, 'the vector screen: the same strip');
+  near(vector.active.y, 43 / 144, 1e-9);
+  for (const k of [0, 1]) assert.ok(Math.abs([cells.window.w, cells.window.h][k] - P.lens.print.photo.window_mm[k]) <= .5, 'within the measured window +/- 0.5 mm');
   assert.ok(onActiveArea(cells, 23.8, 21.9), 'the centre is driven');
   assert.ok(!onActiveArea(cells, .1, 20), 'the left strip is not');
   assert.ok(!onActiveArea(cells, 23.8, 43.4), 'the bottom strip is not');

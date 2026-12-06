@@ -49,6 +49,7 @@ Version continues from nl_offline's Vector LCD (v0.36.0): this project starts at
 - `node --test tests/*.test.mjs` (every push, GitHub Actions).
 - `node tests/frame-hashes.mjs [--base REV] [--script long]`: every shown frame of the working tree against a revision, SHA-256 per frame. Speed work must be pixel-identical unless the owner approves a visible change: run it for every optimisation.
 - `python tests/test_browser.py` (Playwright; GPU = model checks and an app smoke test; on request in Actions or with `[browser]` in a commit message). Checks that compare flat colours turn grain off and keep the lens glare off the measured patch.
+- **When to run the browser test** (owner, 2026-12-06): for every change to a screen (renderers, shaders, models, profiles, optics, sizing in `gpu/` or `app/stage.js`, `app/lens-mount.js`). Skip it for small changes that do not touch a screen (wording, notes, page styles and layout): the quick tests above are enough. It takes about 10 minutes here (software GPU).
 
 ## Page styles (v0.62.0)
 

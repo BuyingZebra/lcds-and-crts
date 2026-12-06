@@ -2,9 +2,9 @@
  * window, inside a frame.
  *
  * The frame is presentation, not physics (v0.57.0): the holder element itself,
- * styled by the page like its cards (index.html .lens-mount: the same edge,
- * bevel highlight and drop shadow, in the page's dark), with the lens print's
- * shape (optics/lens.js: borders and corners in millimetres). The screen's
+ * a plain container in the page's dark (styles/screen.css .lens-mount: --dark,
+ * the Info button's colour, with no edge, highlight or drop shadow; v0.62.1),
+ * with the lens print's shape (optics/lens.js: borders and corners in millimetres). The screen's
  * lighting, glare and scratches are the screen's only; the frame does not
  * follow them. The frame's shadow on the screen is the screen's own (its
  * renderer, from the Frame inset), and is kept.

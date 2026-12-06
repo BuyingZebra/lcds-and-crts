@@ -4,6 +4,7 @@
  * laid out (screens/dmg-01-lcd/definition.js). */
 
 import {shadowKernel} from '../../optics/room.js';
+import {stripMm} from '../../optics/lens.js';
 import {lensReflectance, powerTauS} from './model.js';
 import {figures} from './figures.js';
 
@@ -115,14 +116,14 @@ export const panel = Object.freeze({
     + '. The bounces light the inside of every shadow, and the frame hides part of their sky near its edge '
     + '(exact form factor through the window: half at the edge, a quarter in a corner). Assumed: the bounces\' share (default 35%, a room lit by one lamp is typically 30–50%), '
     + 'and that the measured colours were lit straight on. Approximated: the bounces\' spread through the glass as a Gaussian, and the glass under the frame as an equivalent height of air'],
-   ...(P.lens.print ? [['Frame (presentation, not physics)', 'the frame is drawn like the page\'s cards, in the page\'s dark, with the same edge, bevel highlight and drop shadow, '
-    + 'so the screen sits in the page as one piece. The screen\'s light, glare and scratches are the screen\'s only and never touch the frame. '
+   ...(P.lens.print ? [['Frame (presentation, not physics)', 'the frame is a plain container in the page\'s dark (the Info button\'s colour), with no edge, highlight or drop shadow: '
+    + 'a visual reference to the physical screen, not part of the simulation. The screen\'s light, glare and scratches are the screen\'s only and never touch the frame. '
     + 'Its shape follows the real lens print loosely: ' + P.lens.print.corner_mm + ' mm corners; on the main screen ' + P.lens.print.frames.screen.borders_mm[0] + ' mm borders left and right, '
     + P.lens.print.frames.screen.borders_mm[1] + ' mm top and bottom and a ' + (P.lens.print.frames.screen.bottom_right_corner_mm ?? P.lens.print.corner_mm)
     + ' mm bottom-right corner (the real lens has one large corner there); here the same shape, slimmer: ' + P.lens.print.frames.info.borders_mm[0] + ' mm left and right, ' + P.lens.print.frames.info.borders_mm[1] + ' mm top and bottom. '
     + 'Its height above the LCD (Frame inset) is physics: it casts the frame\'s shadow on the screen. '
-    + 'The window is a little larger than the dots, so a thin strip of LCD '
-    + 'with no electrodes (' + P.lens.print.strip_mm.join(' × ') + ' mm) shows around them in the LCD-disabled colour, darker where the frame shades it']] : []),
+    + 'The window is one cell larger than the dots on every side, so a strip of LCD '
+    + 'with no electrodes (' + stripMm(P).map(v => v.toFixed(3)).join(' × ') + ' mm, one cell from Nintendo\'s 47 × 43 mm and 160 × 144 dots) shows around them in the LCD-disabled colour, darker where the frame shades it']] : []),
    ['Limits', P.limitations[0]]
   ];
  }

@@ -34,7 +34,7 @@
  --bg:var(--paper-2);            /* the page */
  --card:var(--paper-1);          /* cards */
  --well:var(--paper-3);          /* insets: segmented controls, figures, buttons */
- --card-edge:var(--paper-4);     /* card and frame edges */
+ --card-edge:var(--paper-4);     /* card edges */
  --track:var(--paper-5);         /* slider tracks */
  --line:var(--paper-6);          /* dividers, outlines */
  --stone:var(--paper-8);         /* the third brand stripe, a switch that is off */
@@ -54,7 +54,7 @@
  --glint:#fff8;--glint-soft:#ffffff26;
  --shadow-raised:0 1px 2px var(--shade-2);       /* a selected button, the Info button */
  --shadow-knob:0 1px 3px var(--shade-2);         /* slider and switch knobs */
- /* The cards' look, shared with the screen's frame (.lens-mount) so the page stays one style */
+ /* The cards' look (the screen's frame is a plain --dark container: no edge, bevel or drop) */
  --card-border:1.5px solid var(--card-edge);--card-bevel:inset 0 1px 0 var(--glint);--card-drop:0 6px 18px #5a4a3214;
  --well-inset:inset 0 2px 6px #4a3c2a26,inset 0 0 0 1.5px var(--card-edge);
 

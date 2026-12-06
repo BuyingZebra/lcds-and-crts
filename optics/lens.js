@@ -4,9 +4,9 @@
  *   lensGeometry(profile)        the print, the window, the active area inside the
  *                                window and the corners, in millimetres
  *
- * The frame itself is drawn by the page (app/lens-mount.js, index.html
- * .lens-mount) in the same style as the page's cards: it is presentation, not
- * physics (v0.57.0). Its height above the LCD still casts the frame's shadow on
+ * The frame itself is drawn by the page (app/lens-mount.js, styles/screen.css
+ * .lens-mount) as a plain container in the page's dark, with no edge, highlight
+ * or drop shadow (v0.62.1): it is presentation, not physics (v0.57.0). Its height above the LCD still casts the frame's shadow on
  * the screen, which the screen's renderer draws.
  *
  * The print is fitted around the panel it frames (the DMG-01's 47 x 43 mm dots
@@ -23,6 +23,14 @@
 // Geometry
 // ===========================================================================
 
+/** The undriven strip inside the window (mm, [sides, top and bottom]): a whole number of the
+ * panel's cells (profile.lens.print.strip_cells), one cell pitch from Nintendo's figures
+ * (47/160 and 43/144 mm), the same on every screen under this lens (owner, v0.62.3). */
+export function stripMm(profile) {
+ const {active_mm: [w, h], dots: [cols, rows]} = profile.panel, n = profile.lens.print.strip_cells;
+ return [n * w / cols, n * h / rows];
+}
+
 /** The lens print fitted around a panel: the active area (activeMm, the
  * driven dots; default the profile's own), an undriven strip around it inside
  * the window, and the print's borders around the window (mm), in one of the
@@ -34,7 +42,7 @@ export function lensGeometry(profile, activeMm = profile.panel?.active_mm, style
  if (!print) return null;
  const frame = print.frames[style];
  if (!frame) throw new Error('No lens frame style ' + style);
- const [aw, ah] = activeMm, [sx, sy] = print.strip_mm, [bl, bt, br, bb] = frame.borders_mm;
+ const [aw, ah] = activeMm, [sx, sy] = stripMm(profile), [bl, bt, br, bb] = frame.borders_mm;
  const ww = aw + 2 * sx, wh = ah + 2 * sy;
  const g = {
   style,
