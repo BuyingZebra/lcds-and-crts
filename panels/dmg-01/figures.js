@@ -1,7 +1,10 @@
 /* DMG-01 figures for the Info tab, drawn from the profile and the model, so they
  * always show what the screen does. Each is {title, svg, caption}: svg is markup
  * built here from numbers (no outside images), caption says where each value
- * comes from. In the spirit of BGB's "reality" page figures, redrawn from our data. */
+ * comes from. In the spirit of BGB's "reality" page figures, redrawn from our data.
+ * Every figure is at most FIG_W units wide and is drawn one unit to one page pixel
+ * (app/info.js), so its text keeps the page's sizes: fig-label 11.7 px, fig-note 9.7 px
+ * (styles/info.css). Text is laid out for those sizes. */
 
 import {linearPalette, colorAt, targetQ, stepFrame, shownCoordinate} from './model.js';
 import {entryOffsetMm} from '../../optics/room.js';
@@ -12,15 +15,17 @@ const Y = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2];
 const esc = s => String(s).replace(/[&<>"]/g, ch => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[ch]));
 const text = (x, y, s, attrs = '') => `<text x="${x}" y="${y}" ${attrs}>${esc(s)}</text>`;
 const NAMES = ['White', 'Light', 'Dark', 'Black'];
+/** The widest a figure is drawn (units = page pixels): it fits a phone 375 px wide unshrunk. */
+export const FIG_W = 280;
 
 
 /** BGB's five measured colours, and the path between them in linear light. */
 function measured(P) {
- const c = linearPalette(P), names = ['LCD off', ...NAMES], w = 64, gap = 8, x0 = 0;
+ const c = linearPalette(P), names = ['LCD off', ...NAMES], w = 48, gap = 8, x0 = 0;
  let s = '';
  c.forEach((col, i) => {
   const x = x0 + i * (w + gap);
-  s += `<rect x="${x}" y="0" width="${w}" height="${w}" rx="6" fill="${hex(col)}"/>`;
+  s += `<rect x="${x}" y="0" width="${w}" height="${w}" rx="${w * 6 / 64}" fill="${hex(col)}"/>`;
   s += text(x, w + 16, names[i], 'class="fig-label"');
   s += text(x, w + 30, hex(col), 'class="fig-note"');
  });
@@ -54,11 +59,11 @@ function closeUp(P) {
  grid.forEach((row, j) => row.forEach((sh, i) => {
   s += `<rect x="${i * cell + (cell - inner) / 2}" y="${j * cell + (cell - inner) / 2}" width="${inner}" height="${inner}" rx="${(inner * 6 / 64).toFixed(2)}" fill="${hex(dot(sh))}"/>`;
  }));
- // Centred in the width the figure had with two views, so the dots keep their size on the page.
- const W = 8 * cell + 28, X0 = (W - 4 * cell) / 2;
- s = `<g transform="translate(${X0} 0)">${s}${text(2 * cell, 4 * cell + 16, 'up close (idealised)', 'class="fig-label" text-anchor="middle"')}</g>`;
+ // Centred in the colour figure's width, so the two figures line up.
+ const W = 5 * 48 + 4 * 8 + 4, X0 = (W - 4 * cell) / 2;
+ s = `<g transform="translate(${X0} 0)">${s}${text(2 * cell, 4 * cell + 16, 'up close (idealised)', 'class="fig-note" text-anchor="middle"')}</g>`;
  const pitch = P.panel.active_mm[0] / P.panel.dots[0];
- return {title: 'Dots and gaps', svg: `<svg viewBox="-2 -2 ${W + 4} ${4 * cell + 24}" role="img" aria-label="Idealised close-up of DMG dots">${s}</svg>`,
+ return {title: 'Dots and gaps', svg: `<svg viewBox="-2 -2 ${W} ${4 * cell + 24}" role="img" aria-label="Idealised close-up of DMG dots">${s}</svg>`,
   caption: 'Dots are ' + (pitch * 1000).toFixed(0) + ' µm apart (Nintendo: ' + P.panel.active_mm.join(' × ') + ' mm, ' + P.panel.dots.join(' × ') + ' dots). '
    + 'The gaps are never driven, so they show the LCD-off colour; BGB notes that this makes each dot bluer than the average you see. '
    + 'The gap width is unknown (BGB\'s drawing, ' + (fill * 100).toFixed(1) + '% fill, is its own guess). The DMG-01 LCD screen draws no grid: '
@@ -102,25 +107,25 @@ function layers(P, renderer) {
   ['Rear polarizer', G.rear_polarizer_mm + ' mm', 'assumed'],
   ['Reflector (grainy)', '±' + (P.reflector.grain_amplitude * 100).toFixed(1) + '% grain', 'measured from photos']
  ];
- const hgt = [22, 18, 8, 26, 6, 26, 8, 12], fills = ['fig-lens', 'fig-air', 'fig-pol', 'fig-glass', 'fig-lc', 'fig-glass', 'fig-pol', 'fig-refl'];
+ const hgt = [29, 23, 10, 34, 8, 34, 10, 16], fills = ['fig-lens', 'fig-air', 'fig-pol', 'fig-glass', 'fig-lc', 'fig-glass', 'fig-pol', 'fig-refl'];
  let y = 0, s = '';
- const bx = 0, bw = 120, step = 27, lx = bw + 34;
+ const bx = 0, bw = 52, step = 30, lx = bw + 18;
  // Labels evenly spaced on the right, each joined to its layer by a thin leader.
  const total = hgt.reduce((a, h) => a + h, 0) + 6 * (hgt.length - 1), y0 = (total - step * (rows.length - 1)) / 2 - 4;
  rows.forEach((r, i) => {
   s += `<rect x="${bx}" y="${y}" width="${bw}" height="${hgt[i]}" class="${fills[i]}"/>`;
   const ly = y0 + i * step, cy = y + hgt[i] / 2;
   s += `<path d="M ${bw + 2} ${cy} L ${bw + 14} ${cy} L ${lx - 6} ${ly - 3}" class="fig-grid" fill="none"/>`;
-  s += text(lx, ly, r[0] + ' · ' + r[1], 'class="fig-label"');
-  s += text(lx, ly + 11, r[2], 'class="fig-note"');
+  s += text(lx, ly, r[0], 'class="fig-label"');
+  s += text(lx, ly + 13, r[1] + ' · ' + r[2], 'class="fig-note"');
   y += hgt[i] + (i === 7 ? 0 : 6);
  });
- y = Math.max(y, y0 + (rows.length - 1) * step + 14);
+ y = Math.max(y, y0 + (rows.length - 1) * step + 18);
  // A ray: in at the light angle, out toward the eye, offset at the reflector (schematic).
  const off = entryOffsetMm(P, light.angleDeg, light.azimuthDeg), um = Math.round(Math.hypot(off.x, off.y) * 1000);
- const top = 0, bottom = y - 12, xin = 24, xout = 86;
- s += `<path d="M ${xin - 20} ${top - 18} L ${xin} ${top} L ${(xin + xout) / 2} ${bottom} L ${xout} ${top} L ${xout} ${top - 18}" class="fig-ray"/>`;
- return {title: 'Inside the screen', svg: `<svg viewBox="-4 -22 ${lx + 250} ${y + 30}" role="img" aria-label="The layers of the DMG screen">${s}</svg>`,
+ const top = 0, bottom = y - 16, xin = 10, xout = 42;
+ s += `<path d="M ${xin - 12} ${top - 18} L ${xin} ${top} L ${(xin + xout) / 2} ${bottom} L ${xout} ${top} L ${xout} ${top - 18}" class="fig-ray"/>`;
+ return {title: 'Inside the screen', svg: `<svg viewBox="-4 -22 ${FIG_W} ${y + 30}" role="img" aria-label="The layers of the DMG screen">${s}</svg>`,
   caption: 'Not to scale. Room light passes the lens, crosses the crystal, bounces off the reflector behind the rear glass and crosses the crystal again. '
    + 'At this light angle it leaves about ' + um + ' µm from where it entered, so shapes cast a faint shadow on the reflector. '
    + 'Only the panel\'s size and the reflector grain are measured; the thicknesses are informed assumptions (no DMG has been measured with calipers).'};
@@ -138,7 +143,7 @@ function response(P) {
  };
  const series = [{name: 'White to black', pts: run(0, 3), cls: 'fig-line-a'}, {name: 'Black to white', pts: run(3, 0), cls: 'fig-line-b'}];
  const all = series.flatMap(s => s.pts.map(p => p[1])), lo = Math.min(...all), hi = Math.max(...all);
- const W = 300, H = 120, px = t => 34 + t / (frames * ms) * W, py = v => 8 + (1 - (v - lo) / (hi - lo)) * H;
+ const W = FIG_W - 60, H = 120, px = t => 34 + t / (frames * ms) * W, py = v => 8 + (1 - (v - lo) / (hi - lo)) * H;
  let s = '';
  // Recessive grid: 0, 100, ... ms; the 10 % and 90 % levels.
  for (let t = 0; t <= frames * ms; t += 100) s += `<line x1="${px(t)}" y1="8" x2="${px(t)}" y2="${8 + H}" class="fig-grid"/>` + text(px(t), H + 22, t + ' ms', 'class="fig-note" text-anchor="middle"');

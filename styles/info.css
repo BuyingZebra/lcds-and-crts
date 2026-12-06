@@ -1,20 +1,21 @@
 /* Info: facts, figures, the diagnostic report. */
 /* ---------- Info ---------- */
 #infoView{margin-top:var(--space-4)}
-#infoView h2{margin:0;font-size:var(--size-body);letter-spacing:var(--track-tight);text-transform:uppercase}
 dl{display:grid;grid-template-columns:1fr;gap:var(--space-half);margin:var(--space-3) 0 0}
-dt{font-size:var(--size-small);letter-spacing:var(--track-caps);text-transform:uppercase;color:var(--muted);margin-top:var(--space-2)}
-dd{margin:0;font-family:var(--sans);font-size:var(--size-body);line-height:1.45}
-#status{color:var(--muted);font-size:var(--size-label);letter-spacing:var(--track-tight);margin-top:var(--space-3);overflow-wrap:anywhere}
-/* ---------- Info figures (screens/<kind>/figures.js) ---------- */
+dt{font-size:var(--size-small);letter-spacing:var(--track-caps);text-transform:uppercase;color:var(--muted);line-height:var(--leading);margin-top:var(--space-2)}
+dd{margin:0;font-family:var(--sans);font-size:var(--size-body);line-height:var(--leading-text)}
+#status{color:var(--muted);font-size:var(--size-label);letter-spacing:var(--track-tight);margin:var(--space-3) 0 0;overflow-wrap:anywhere}
+/* ---------- Info figures (screens/<kind>/figures.js) and the original panel, each in its own box ---------- */
 .figs{display:grid;grid-template-columns:1fr;gap:var(--space-3);margin:var(--space-4) 0 var(--space-1)}
 .figs[hidden]{display:none}
-.fig{margin:0;padding:var(--space-3);border:1.5px solid var(--line);border-radius:var(--radius-l);background:var(--well);min-width:0}
-.fig h3{margin:0 0 var(--space-2);font-size:var(--size-label);letter-spacing:var(--track-caps);text-transform:uppercase;font-weight:normal}
-.fig-art svg{display:block;width:100%;height:auto;max-height:340px;font-family:var(--mono)}
-.fig figcaption{margin-top:var(--space-2);font-family:var(--sans);font-size:var(--size-label);line-height:1.45;color:var(--muted)}
-.fig-label{font-size:var(--size-small);fill:var(--ink)}
-.fig-note{font-size:var(--size-caption);fill:var(--muted)}
+.fig{margin:0;padding:var(--space-3);border:1.5px solid var(--box-edge);border-radius:var(--radius-l);background:var(--well);min-width:0}
+.fig h3,.fig>.label{margin:0 0 var(--space-2);font-size:var(--size-label);letter-spacing:var(--track-caps);text-transform:uppercase;font-weight:normal}
+/* Drawn one unit to one page pixel (app/info.js sets the width), shrunk only where the box is narrower,
+   so figure text keeps the page's sizes: labels 11.7 px, notes 9.7 px. */
+.fig-art svg{display:block;max-width:100%;height:auto;margin:0 auto;font-family:var(--mono)}
+.fig figcaption{margin-top:var(--space-2);font-family:var(--sans);font-size:var(--size-body);line-height:var(--leading-text);color:var(--muted)}
+.fig-label{font-size:var(--size-label);fill:var(--ink)}
+.fig-note{font-size:var(--size-small);fill:var(--muted)}
 .fig-mark{stroke:var(--ink);stroke-width:1.5}
 .fig-grid{stroke:var(--line);stroke-width:1}
 .fig-dash{stroke-dasharray:3 3}
@@ -31,4 +32,4 @@ dd{margin:0;font-family:var(--sans);font-size:var(--size-body);line-height:1.45}
 .fig-refl{fill:var(--fig-refl);stroke:var(--fig-refl-edge)}
 .fig-ray{fill:none;stroke:var(--orange);stroke-width:2;stroke-linejoin:round}
 
-#reportText{width:100%;margin-top:var(--space-2);font:var(--size-label)/1.4 var(--mono)}
+#reportText{width:100%;margin-top:var(--space-2);font-family:var(--mono);font-size:var(--size-label);line-height:var(--leading)}

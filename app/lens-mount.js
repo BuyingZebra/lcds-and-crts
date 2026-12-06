@@ -51,8 +51,9 @@ export function createLensMount(holder, screenCanvas, profile, activeMm, style =
   const k = width / g.print.w;                         // CSS pixels per mm
   holder.style.width = width + 'px';
   holder.style.height = height + 'px';
-  // The print's corners (top left, top right, bottom right, bottom left), in CSS pixels.
-  holder.style.borderRadius = g.cornersMm.map(r => (r * k).toFixed(2) + 'px').join(' ');
+  // The corners (top left, top right, bottom right, bottom left): the page's box corner, like the
+  // figures and the screen switch (v0.63.0), except the lens's one large corner, kept to scale.
+  holder.style.borderRadius = g.cornersMm.map(r => r > g.cornerMm ? (r * k).toFixed(2) + 'px' : 'var(--radius-l)').join(' ');
   resizeScreen(g.window.w * k, g.window.h * k, dpr);
   screenCanvas.style.left = Math.round(g.window.x * k) + 'px';
   screenCanvas.style.top = Math.round(g.window.y * k) + 'px';

@@ -19,11 +19,11 @@ body.crt #panel{border-radius:var(--radius-m);box-shadow:0 0 0 2px var(--shade-5
 /* Under a lens the print is the frame: no case around it */
 #bezel:has(.lens-mount){padding:0;background:none;box-shadow:none;border-radius:0}
 #bezel canvas.lens-screen,.cell-box canvas.lens-screen{position:absolute;border-radius:0;box-shadow:none;margin:0}
-#error{position:absolute;inset:auto var(--space-3) 50% var(--space-3);margin:0;padding:var(--space-3);border-radius:var(--radius-m);background:var(--error-bg);color:var(--error-ink);line-height:1.4}
+#error{position:absolute;inset:auto var(--space-3) 50% var(--space-3);margin:0;padding:var(--space-3);border-radius:var(--radius-m);background:var(--error-bg);color:var(--error-ink);line-height:var(--leading)}
 
 
 /* ---------- The original panel (Info) ---------- */
-.cells{margin:var(--space-4) 0 var(--space-1)}
+.cells.fig{margin:var(--space-4) 0 var(--space-1)}
 .cell-box{margin-top:var(--space-2);line-height:0}
 .cell-box .lens-mount{margin:0 auto}
 .cell-box canvas{display:block;margin:0 auto}

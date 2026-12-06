@@ -34,7 +34,8 @@
  --bg:var(--paper-2);            /* the page */
  --card:var(--paper-1);          /* cards */
  --well:var(--paper-3);          /* insets: segmented controls, figures, buttons */
- --card-edge:var(--paper-4);     /* card edges */
+ --card-edge:var(--paper-6);     /* edges of what sits on the page: cards, the screen switch (the stronger edge) */
+ --box-edge:var(--paper-4);      /* edges of boxes inside a card: figures, buttons, the screen's well */
  --track:var(--paper-5);         /* slider tracks */
  --line:var(--paper-6);          /* dividers, outlines */
  --stone:var(--paper-8);         /* the third brand stripe, a switch that is off */
@@ -56,26 +57,30 @@
  --shadow-knob:0 1px 3px var(--shade-2);         /* slider and switch knobs */
  /* The cards' look (the screen's frame is a plain --dark container: no edge, bevel or drop) */
  --card-border:1.5px solid var(--card-edge);--card-bevel:inset 0 1px 0 var(--glint);--card-drop:0 6px 18px #5a4a3214;
- --well-inset:inset 0 2px 6px #4a3c2a26,inset 0 0 0 1.5px var(--card-edge);
+ --well-inset:inset 0 2px 6px #4a3c2a26,inset 0 0 0 1.5px var(--box-edge);
 
  /* ---- Type: two bundled faces; sizes on one scale, each step 1.2 times the last, from the 14 px body */
  --mono:"Page Mono",monospace;
  --sans:"Page Sans",sans-serif;
  --text-base:14px;--text-ratio:1.2;
- --size-caption:calc(var(--text-base) / var(--text-ratio) / var(--text-ratio) / var(--text-ratio));  /*  8.1 px: figure notes */
- --size-small:calc(var(--text-base) / var(--text-ratio) / var(--text-ratio));                        /*  9.7 px: tags, hints */
- --size-label:calc(var(--text-base) / var(--text-ratio));                                            /* 11.7 px: labels, buttons, notes */
- --size-body:var(--text-base);                                                                       /* 14 px: text */
+ --size-caption:calc(var(--text-base) / var(--text-ratio) / var(--text-ratio) / var(--text-ratio));  /*  8.1 px: not used on the page (below the smallest readable size) */
+ --size-small:calc(var(--text-base) / var(--text-ratio) / var(--text-ratio));                        /*  9.7 px: small capitals, figure notes */
+ --size-label:calc(var(--text-base) / var(--text-ratio));                                            /* 11.7 px: labels, buttons, values, figure labels */
+ --size-body:var(--text-base);                                                                       /* 14 px: every sentence (notes, hints, captions, Info) */
  --size-title:calc(var(--text-base) * var(--text-ratio) * var(--text-ratio));                        /* 20.2 px: the page title */
  --size-display:calc(var(--text-base) * var(--text-ratio) * var(--text-ratio) * var(--text-ratio) * var(--text-ratio));  /* 29 px: card titles */
+ /* Line spacing: one for sentences, one for labels and small capitals, none for titles */
+ --leading-text:1.45;--leading:1.4;
  /* Letter spacing: tight for titles and values, wide for small capitals, widest for the screen switch */
  --track-tight:.06em;--track-caps:.16em;--track-wide:.22em;
 
  /* ---- Space: a 4 px grid (and a half step for hairline gaps) */
  --space-half:2px;--space-1:4px;--space-2:8px;--space-3:12px;--space-4:16px;--space-6:24px;
 
- /* ---- Corners. A shape inside another with a gap g takes the outer corner minus g, so the two
-    curves stay parallel (the segmented buttons: --radius-l - --space-1 = --radius-m). */
+ /* ---- Corners follow a shape's size: cards --radius-xl; boxes (figures, the screen's well and frame,
+    the screen switch) --radius-l; buttons --radius-m; small marks --radius-xs. A shape nested
+    tightly inside another (a gap smaller than its corner) takes the outer corner minus the gap, so
+    the two curves stay parallel (the screen switch's buttons: --radius-l - --space-1 = --radius-m). */
  --radius-xs:2px;--radius-m:10px;--radius-l:14px;--radius-xl:18px;--radius-pill:999px;
 
  /* ---- Controls: touch targets */

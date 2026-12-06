@@ -27,7 +27,7 @@ async function loadCards() {
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.62.4';
+export const APP_VERSION = '0.63.0';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -53,7 +53,7 @@ try {
   device: $('device'), lighting: $('lighting'), lightNote: $('lightNote'), room: $('room'),
   environment: $('environment')
  }, () => stage.renderer);
- info = createInfo({title: $('infoTitle'), driveNote: $('driveNote'), cells: $('cells'), cellCanvas: $('cellPanel'), cellNote: $('cellNote'),
+ info = createInfo({title: $('infoSub'), driveNote: $('driveNote'), cells: $('cells'), cellCanvas: $('cellPanel'), cellNote: $('cellNote'),
   figures: $('figures'), facts: $('facts'), status: $('status')});
  view = createView({
   infoButton: $('infoButton'), infoClose: $('infoClose'), demoView: $('demoView'), infoView: $('infoView'),

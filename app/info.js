@@ -5,7 +5,7 @@ import {kindOf} from './screens.js';
 import {createCellView} from './cells.js';
 
 
-/** @param {Object<string, HTMLElement>} el  title, driveNote, cells, cellCanvas, cellNote, figures, facts, status */
+/** @param {Object<string, HTMLElement>} el  title (the Info card's subtitle), driveNote, cells, cellCanvas, cellNote, figures, facts, status */
 export function createInfo(el) {
  let cellView = null, cellProfile = null, wantCells = false, open = false;
 
@@ -41,7 +41,8 @@ export function createInfo(el) {
  /** Fill the tab for a screen. */
  function show(screen, profile, renderer) {
   const def = kindOf(screen).definition;
-  el.title.textContent = screen.label;
+  // The card's head matches the screen card's: a big title (Info) and two small lines.
+  el.title.replaceChildren(screen.label, document.createElement('br'), 'How it works');
   el.driveNote.textContent = def.driveNote(profile);
   showCells(def, profile);
   // Figures, where the screen has them: markup built from the profile's numbers (no outside content).
@@ -52,6 +53,9 @@ export function createInfo(el) {
    const art = document.createElement('div');
    art.className = 'fig-art';
    art.innerHTML = f.svg;
+   // One figure unit to one page pixel, so figure text keeps the page's sizes (styles/info.css).
+   const svg = art.querySelector('svg');
+   if (svg?.viewBox.baseVal.width) svg.setAttribute('width', svg.viewBox.baseVal.width);
    fig.append(art, Object.assign(document.createElement('figcaption'), {textContent: f.caption}));
    return fig;
   }));

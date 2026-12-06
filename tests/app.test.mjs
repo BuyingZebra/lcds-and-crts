@@ -78,6 +78,11 @@ describe('Page style: one set of rules (styles/tokens.css)',async()=>{
  test('text sizes only from the type scale, letter spacing only from its three steps',()=>{
   for(const [f,v] of [...values('font-size'),...values('font')])assert.match(v,/^(var\(--size-[a-z]+\)|inherit)(\/[\d.]+)?( var\(--(mono|sans)\))?$/,`${f}: ${v}`);
   for(const [f,v] of values('letter-spacing'))assert.match(v,/^(var\(--track-(tight|caps|wide)\)|0)$/,`${f}: ${v}`);
+  // Line spacing: one for sentences, one for labels (v0.63.0); titles 1, frames 0.
+  for(const [f,v] of values('line-height'))assert.match(v,/^(var\(--leading(-text)?\)|0|1)$/,`${f}: line-height:${v}`);
+  // Every sentence at the body size (v0.63.0): notes, hints, captions and the Info list.
+  for(const sel of ['.note{','.fig figcaption{','dd{','.row .hint,.switch-row .hint{'])
+   assert.match(sheets.map(([,c])=>c).join('').split(sel)[1]??'',/^[^}]*font-size:var\(--size-body\)/,sel);
   // The scale: each step 1.2 times the last, from 14 px.
   assert.match(tokens,/--text-base:14px;--text-ratio:1\.2;/);
  });

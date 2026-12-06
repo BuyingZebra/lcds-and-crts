@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="lcds-and-crts-version" content="0.62.4">
+<meta name="lcds-and-crts-version" content="0.63.0">
 <meta name="theme-color" content="#e9e4dc">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -31,7 +31,7 @@
 <header class="top">
  <span class="stripes" aria-hidden="true"><i></i><i></i><i></i></span>
  <h1>LCDs and CRTs</h1>
- <span class="tag">Screen<br>physics</span>
+ <span class="tag">Screen <br>physics</span>
  <span id="version"></span>
 </header>
 
@@ -82,13 +82,14 @@
 
 <main id="infoView" aria-labelledby="infoTitle" hidden>
  <section class="card">
-  <div class="info-head">
-   <h2 id="infoTitle"></h2>
+  <div class="card-head">
+   <h2 id="infoTitle">Info</h2>
+   <div class="sub" id="infoSub"></div>
    <button class="info-btn" id="infoClose" type="button" aria-controls="infoView" aria-label="Close Info and return to the screen" title="Back to the screen">
     <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M7 7l10 10M17 7L7 17" stroke-width="2.2" stroke-linecap="round"/></svg></button>
   </div>
   <p class="note" id="driveNote"></p>
-  <div id="cells" class="cells" hidden>
+  <div id="cells" class="cells fig" hidden>
    <span class="label">The original panel</span>
    <div class="cell-box"><canvas id="cellPanel" role="img" aria-label="The original DMG-01 panel, 160 by 144 cells, showing an animated Super Mario Land 2 demonstration"></canvas></div>
    <p class="note" id="cellNote"></p>
