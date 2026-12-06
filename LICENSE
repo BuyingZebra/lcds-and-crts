@@ -1,0 +1,19 @@
+Copyright (c) 2026 BuyingZebra. All rights reserved.
+
+This repository and the website built from it (the code, shaders, models,
+profiles, test cards, figures, text and research notes) are the work of
+BuyingZebra. You may view them and use the website. No permission is given to
+copy, modify, redistribute, publish or sell any part of them, in whole or in
+part, without prior written permission from BuyingZebra.
+
+Parts made by others keep their own licences and are not covered by the
+notice above:
+
+- third_party/retro-display-lab/: values and models from Retro Display Lab by
+  JohnnySun, Apache License 2.0 (see LICENSE and NOTICE in that folder).
+- fonts/: Inter (SIL Open Font License 1.1) and DejaVu Sans Mono (Bitstream
+  Vera / DejaVu licence); licences in that folder.
+- third_party/mogra/: the Mogra font, SIL Open Font License 1.1 (OFL.txt).
+- content/mario-attract.js and content/pokemon-battle.js: graphics and maps
+  from Nintendo / Game Freak games, the property of their rights holders.
+  They are not BuyingZebra's work and no rights in them are claimed.
