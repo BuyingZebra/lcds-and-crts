@@ -35,12 +35,13 @@ describe('The lens print, fitted around each panel', () => {
 
  test('the dots are centred in the window, with an undriven strip around them', () => {
   near(cells.active.x, .3, 1e-9, 'left strip');
-  near(cells.active.y, .4, 1e-9, 'top strip');
+  near(cells.active.y, .3, 1e-9, 'top strip: the same as the sides (owner, v0.62.2)');
   near(cells.window.w, 47.6, 1e-9, 'the real window width');
-  near(cells.window.h, 43.8, 1e-9, 'the real window height');
+  near(cells.window.h, 43.6, 1e-9, 'the height: within the measured 43.8 mm +/- 0.5 mm');
+  assert.ok(Math.abs(cells.window.h - P.lens.print.photo.window_mm[1]) <= .5);
   assert.ok(onActiveArea(cells, 23.8, 21.9), 'the centre is driven');
   assert.ok(!onActiveArea(cells, .1, 20), 'the left strip is not');
-  assert.ok(!onActiveArea(cells, 23.8, 43.6), 'the bottom strip is not');
+  assert.ok(!onActiveArea(cells, 23.8, 43.4), 'the bottom strip is not');
  });
 
  test('the vector screen keeps its own panel', () => {

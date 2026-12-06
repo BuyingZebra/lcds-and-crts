@@ -64,7 +64,7 @@ The physics comes from [Retro Display Lab](https://github.com/JohnnySun/retro-di
 | Shape | 3 mm corners; main screen 10 mm borders left and right, 5 mm top and bottom, and a 9 mm bottom-right corner; Info tab the same shape, slimmer so the panel stays large: 7 mm left and right, 4 mm top and bottom, the same 9 mm corner (v0.58.1) | Design choice, after the real lens |
 | Look | A flat container filled with `--dark` (the Info button's colour); no edge, highlight or drop shadow (v0.62.1) | Presentation |
 | Real lens (reference) | 75 × 57 mm with a 47.6 × 43.8 mm window, 13.7 mm from the left, 7.2 mm from the top, one 13.8 mm corner | Measured from an owner's photo of a real DMG; a glass replacement lens is listed at 75 × 57 mm |
-| Undriven strip | The window is 0.3 mm wider each side and 0.4 mm taller top and bottom than the dots: LCD with no electrodes, resting in the LCD-disabled colour | From the second-hand 47.6 × 43.8 mm window around Nintendo's 47 × 43 mm; the photo shows a wider strip on the left, not modelled |
+| Undriven strip | 0.3 mm of LCD with no electrodes on every side of the dots (window 47.6 × 43.6 mm), resting in the LCD-disabled colour; the same all round (owner, v0.62.2) | Width from the second-hand 47.6 × 43.8 mm (±0.5 mm) window around Nintendo's 47 × 43 mm; that measurement cannot tell 0.3 from 0.4 mm top and bottom, so the height is set to match the sides (within its error). Colour: a powered DMG whose lens melted away ([Wikimedia Commons](https://commons.wikimedia.org/wiki/File:Game_boy_damaged_in_the_gulf_war.JPG)) shows the strip yellow (red/green 1.02) beside green white pixels (0.80), as BGB's LCD-off and white colours (1.07, 0.77) |
 
 The screen's glare and scratches use one eye, one light and one set of scratches across the whole lens; only the window shows them now.
 
@@ -192,6 +192,8 @@ v0.58.12: original hanging GOAL sign and chain metatiles $58/$59/$5A/$5B from in
 
 v0.58.13: speed only, no visible change. On screens faster than the panel's 59.73 Hz (most 90–144 Hz phones and laptops), the DMG-01 LCD screen skips redrawing the shapes and the light fields on display frames where no DMG frame is due, since nothing they feed changes then. Every frame checked pixel for pixel against v0.58.12 at 120 Hz, including light and shadow changes mid-run; about a third less GPU work per frame at 120 Hz, unchanged at 60 Hz. Added .gitignore; removed a committed Python cache file.
 
+
+v0.62.2: the undriven strip round the dots is 0.3 mm on every side (it was 0.3 mm at the sides, 0.4 mm top and bottom, from a window measurement too rough to tell the two apart); the window is 47.6 × 43.6 mm.
 
 v0.62.1: the screen's frame is a plain container in the Info button's dark: its light edge, top highlight and drop shadow on the page are gone. The frame's shadow on the LCD itself (the lens print sitting above the crystal, *Frame inset*) is physics and stays.
 
