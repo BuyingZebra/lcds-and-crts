@@ -30,3 +30,8 @@ input[type=range]::-moz-range-track{height:6px;border-radius:var(--radius-xs);ba
 input[type=range]::-moz-range-progress{height:6px;border-radius:var(--radius-xs);background:var(--dark)}
 input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--knob);border:1.5px solid var(--knob-edge);box-shadow:var(--shadow-knob)}
 .note{color:var(--muted);line-height:var(--leading-text);margin:var(--space-2) 0 0;font-family:var(--sans);font-size:var(--size-body)}
+/* Density lock calibration (v0.64.0): a bank-card outline sized in JS, in real proportions. */
+.calibrate{margin-top:var(--space-3)}
+.card-outline{margin:var(--space-3) 0;border:1.5px solid var(--ink);background:var(--well)}
+.calibrate input[type="range"]{width:100%}
+.calibrate .controls-head{margin-top:var(--space-3)}
