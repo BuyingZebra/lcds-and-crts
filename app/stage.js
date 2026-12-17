@@ -27,7 +27,7 @@ const PINCH_SETTLE_MS = 200;       // redraw at the new resolution once a pinch 
 /** Screen pixels per CSS pixel, including a pinch zoom: a pinch (two fingers on a
  * trackpad or a touch screen) enlarges the page as it was drawn, without changing
  * devicePixelRatio, so the panel must be redrawn at the enlarged resolution itself. */
-const pixelRatio = (cap = Infinity) => Math.min(window.devicePixelRatio || 1, cap) * Math.max(1, window.visualViewport?.scale ?? 1);
+const pixelRatio = () => (window.devicePixelRatio || 1) * Math.max(1, window.visualViewport?.scale ?? 1);
 
 
 /**
@@ -41,21 +41,6 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
  const frame = frameProfile && lensGeometry(frameProfile, PANEL_MM, 'screen');
  if (frame) stage.classList.add('framed');
  let renderer = null, screen = null, fittedRatio = 0, refit = null, mount = null, profileNow = null;
- // Density lock (v0.64.0, a test; app/density.js): screen pixels per page (CSS) pixel the screen
- // is drawn at, which may be below one (the browser enlarges the picture). Infinity: the
- // device's full density, as before. The renderer keeps its points per mm within its limits.
- let densityCap = Infinity;
- // Fixed width (v0.64.0, a test from the owner's alternative): the vector panel is drawn
- // FIXED_WIDTH pixels wide on every device and at every size, then enlarged or reduced to
- // fit. 0: off. A resize keeps the same pixels, so the crystal's history is not reset.
- let fixedWidth = 0;
- const floor = () => densityCap === Infinity && !fixedWidth ? 1 : 0;
- /** Screen pixels per CSS pixel for a screen window cw x ch CSS px at device ratio dpr. */
- const ratioFor = (cw, ch, dpr) => {
-  if (!fixedWidth || screen?.id !== 'dmg-01-lcd') return dpr;
-  const outW = Math.max(1, Math.floor(PANEL.w * Math.min(cw / PANEL.w, ch / PANEL.h)));
-  return fixedWidth / outW;
- };
  // The lens and the screen's canvas go in a holder of their own inside the bezel.
  const holder = document.createElement('div');
  canvas.replaceWith(holder);
@@ -121,7 +106,7 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
   clearTimeout(refit);
   refit = null;
   if (!renderer || !stage.clientWidth || !stage.clientHeight) return;
-  fittedRatio = pixelRatio(densityCap);
+  fittedRatio = pixelRatio();
   const s = getComputedStyle(bezel);
   const padX = parseFloat(s.paddingLeft) + parseFloat(s.paddingRight);
   const padY = parseFloat(s.paddingTop) + parseFloat(s.paddingBottom);
@@ -137,10 +122,10 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
    const k = Math.min(full / frame.print.w, maxH / frame.print.h);
    const height = Math.ceil(frame.print.h * k) + 'px';
    if (stage.style.height !== height) stage.style.height = height;
-   if (mount) mount.fit(frame.print.w * k, frame.print.h * k, fittedRatio, (cw, ch, dpr) => renderer.resize(cw, ch, ratioFor(cw, ch, dpr), floor()));
-   else renderer.resize(PANEL.w * k, PANEL.h * k, ratioFor(PANEL.w * k, PANEL.h * k, fittedRatio), floor());
-  } else if (mount) mount.fit(W - padX, H - padY, fittedRatio, (cw, ch, dpr) => renderer.resize(cw, ch, ratioFor(cw, ch, dpr), floor()));
-  else renderer.resize(W - padX, H - padY, ratioFor(W - padX, H - padY, fittedRatio), floor());
+   if (mount) mount.fit(frame.print.w * k, frame.print.h * k, fittedRatio, (cw, ch, dpr) => renderer.resize(cw, ch, dpr));
+   else renderer.resize(PANEL.w * k, PANEL.h * k, fittedRatio);
+  } else if (mount) mount.fit(W - padX, H - padY, fittedRatio, (cw, ch, dpr) => renderer.resize(cw, ch, dpr));
+  else renderer.resize(W - padX, H - padY, fittedRatio);
  }
 
  /** Refit once the zoom has settled: resizing during a pinch would redraw every frame. */
@@ -164,7 +149,7 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
  function draw(now) {
   // Browser zoom and moving to another monitor change the pixel density
   // without changing the layout: re-fit then too, so the panel stays sharp.
-  if (pixelRatio(densityCap) !== fittedRatio && !refit) fitSoon();
+  if (pixelRatio() !== fittedRatio && !refit) fitSoon();
   // Shapes in drive levels: the processor takes them as they are, or not at all.
   if (kindOf(screen).definition.scene) renderer.setScene(scene(now));
   else paintScene(renderer.beginContent(), scene(now));
@@ -177,17 +162,7 @@ export function createStage({stage, bezel, canvas, error}, cards, frameProfile =
 
  return Object.freeze({
   show, fit, draw, showContent,
-  /** Screen pixels per CSS pixel the panel is actually drawn at (also under a density mode). */
-  get pixelRatio() {
-   const w = parseFloat(canvas.style.width);
-   return w > 0 && canvas.width > 0 ? canvas.width / w : fittedRatio;
-  },
-  get densityCap() { return densityCap; },
-  /** Screen pixels per page pixel (Infinity: the device's own). Redraws at the new size. */
-  setDensity(cap) { densityCap = cap > 0 ? cap : Infinity; fixedWidth = 0; fit(); },
-  /** Draw the vector panel this many pixels wide on every device (0: off). */
-  setFixedWidth(px) { fixedWidth = px > 0 ? px : 0; densityCap = Infinity; fit(); },
-  get fixedWidth() { return fixedWidth; },
+  get pixelRatio() { return fittedRatio; },
   get content() { return shown; },
   get renderer() { return renderer; },
   get screen() { return screen; },

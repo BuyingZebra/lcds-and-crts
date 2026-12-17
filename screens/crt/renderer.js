@@ -256,8 +256,8 @@ export function createRenderer(canvas, {profile: initialProfile, widthMm, height
  // Size and readback
  // ===========================================================================
 
- function resize(cssWidth, cssHeight, dpr = 1, floor = 1) {
-  const fit = surface.fit(cssWidth, cssHeight, dpr, gpu.maxTextureSize, floor);
+ function resize(cssWidth, cssHeight, dpr = 1) {
+  const fit = surface.fit(cssWidth, cssHeight, dpr, gpu.maxTextureSize);
   if (fit.changed && res && !gpu.lost) allocate();
   return {width: fit.width, height: fit.height, pxPerMm: fit.pxPerMm};
  }
