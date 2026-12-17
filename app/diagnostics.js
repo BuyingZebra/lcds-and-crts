@@ -91,9 +91,7 @@ export function formatReport({appVersion, captured, userAgent, viewport, gpu, sc
    + ' / float targets ' + (gpu?.floatTargets ? 'yes' : 'no') + ' / half-float targets ' + (gpu?.halfFloatTargets ? 'yes' : 'no')
    + ' / GPU timer ' + (gpu?.gpuTimer ? 'yes' : 'no') + (gpu?.lost ? ' / CONTEXT LOST' : ''),
   'Viewport: window ' + v(viewport?.width) + 'x' + v(viewport?.height) + ' CSS px / device pixel ratio ' + v(viewport?.dpr, '', 2)
-   + ' / pinch zoom ' + v(viewport?.pinch, '', 2) + ' / rendering at ' + v(viewport?.renderRatio, '', 2) + ' px per CSS px'
-   + (viewport?.density ? ' / screen density ' + (viewport.density.mode === 'fixed' ? 'fixed ' + viewport.density.fixedWidth + ' px wide' : viewport.density.mode !== 'full' ? '24in 1080p ' + viewport.density.mode + ' (target ' + v(viewport.density.target, '', 2) + ' ppi)' : 'Full')
-     + (viewport.density.calibration ? ', calibrated ' + v(viewport.density.calibration.cssPxPerMm, '', 3) + ' CSS px per mm, showing ' + v(viewport.density.ppi, '', 1) + ' ppi' : ', not calibrated') : ''),
+   + ' / pinch zoom ' + v(viewport?.pinch, '', 2) + ' / rendering at ' + v(viewport?.renderRatio, '', 2) + ' px per CSS px',
   '',
   'SCREEN',
   'Screen: ' + v(screen?.id) + ' (' + v(screen?.label) + ') / content ' + v(screen?.content) + (paused ? ' / simulation paused' : ''),
