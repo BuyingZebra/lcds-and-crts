@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="lcds-and-crts-version" content="0.63.1">
+<meta name="lcds-and-crts-version" content="0.64.0">
 <meta name="theme-color" content="#e9e4dc">
 <meta name="color-scheme" content="light">
 <meta name="mobile-web-app-capable" content="yes">
@@ -72,6 +72,21 @@
   </div>
   <div class="group">
    <span class="label">Simulation</span>
+   <div class="field" id="densityField">
+    <span class="label" id="densityLabel">Screen density</span>
+    <div class="seg" id="density" role="group" aria-labelledby="densityLabel"></div>
+    <small class="hint" id="densityHint">381: same pixels everywhere. 24″: real-size 91.79 per inch pixels.</small>
+    <div class="controls-head"><span class="note" id="calibrateStatus"></span><button class="btn" id="calibrateOpen" type="button">Calibrate</button></div>
+    <div class="calibrate" id="calibrate" hidden>
+     <p class="note" id="calibrateNote">Hold a bank card upright against the screen. Drag until the outline matches the card's edges.</p>
+     <div class="card-outline" id="cardOutline" aria-hidden="true"></div>
+     <input type="range" id="cardSize" min="150" max="700" step="0.5" aria-label="Card outline size">
+     <div class="controls-head">
+      <button class="btn" id="calibrateCancel" type="button">Cancel</button>
+      <button class="btn" id="calibrateSave" type="button">Save</button>
+     </div>
+    </div>
+   </div>
    <div class="controls-head">
     <button class="switch" id="pause" type="button" role="switch" aria-checked="true"><span class="track"></span><span>Running</span></button>
     <button class="btn" id="reset" type="button">Reset settings</button>

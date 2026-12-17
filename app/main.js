@@ -8,6 +8,7 @@
 
 import {FAMILIES, SCREENS, screenById, loadProfile} from './screens.js';
 import {createStage} from './stage.js';
+import {CARD_MM, TARGET_PPI, loadCalibration, saveCalibration, calibrationFrom, ratioForTarget, ppiAt} from './density.js';
 import {createControls, applySettings, resetSettings, currentSettings} from './controls.js';
 import {createPerfMonitor, describeGPU, formatReport, copyText} from './diagnostics.js';
 import {createInfo} from './info.js';
@@ -27,7 +28,7 @@ async function loadCards() {
  return Object.fromEntries(entries);
 }
 
-export const APP_VERSION = '0.63.1';
+export const APP_VERSION = '0.64.0';
 
 const $ = id => document.getElementById(id);
 const store = {
@@ -163,7 +164,79 @@ $('pause').addEventListener('click', event => {
  button.setAttribute('aria-checked', String(!paused));
  button.lastElementChild.textContent = paused ? 'Paused' : 'Running';
 });
+// ---- Density lock (v0.64.0, a test; app/density.js). Full is the device's own density, as
+// before. 24″ soft and sharp draw the screen at 91.79 pixels per inch on any device (smoothed or
+// square pixels when enlarged), from a one-time
+// bank-card calibration kept on this device. No automatic fallback (owner: endurance is
+// measured by hand). Kept for the visit; Reset returns to Full.
+let densityMode = 'full', calibration = loadCalibration();
+// Fixed 381 (the owner's alternative, 2026-12-17): the panel drawn 381 pixels wide on every
+// device, the width a wide desktop shows at 1x; no calibration. ?lcd=fixed opens with it.
+const FIXED_WIDTH = 381;
+if (new URLSearchParams(location.search).get('lcd') === 'fixed') densityMode = 'fixed';
+function applyDensity() {
+ if (densityMode === 'fixed') { stage.setFixedWidth(FIXED_WIDTH); stage.canvas.style.imageRendering = ''; return; }
+ const locked = densityMode !== 'full' && calibration;
+ stage.setDensity(locked ? ratioForTarget(calibration) : Infinity);
+ // Soft: the browser smooths the enlarged pixels. Sharp: square pixels, as a real monitor's.
+ stage.canvas.style.imageRendering = locked && densityMode === 'sharp' ? 'pixelated' : '';
+}
+function setDensityMode(mode) {
+ densityMode = mode;
+ applyDensity();
+ showDensity();
+}
+function showDensity() {
+ if (!calibration && densityMode !== 'fixed') densityMode = 'full';
+ const choice = (mode, text) => {
+  const b = Object.assign(document.createElement('button'), {type: 'button', textContent: text});
+  b.setAttribute('aria-pressed', String(mode === densityMode));
+  b.addEventListener('click', () => (mode === 'soft' || mode === 'sharp') && !calibration ? openCalibration() : setDensityMode(mode));
+  return b;
+ };
+ $('density').replaceChildren(choice('full', 'Full'), choice('fixed', '381'), choice('soft', '24″ soft'), choice('sharp', '24″ sharp'));
+ $('calibrateOpen').textContent = calibration ? 'Recalibrate' : 'Calibrate';
+ $('calibrateStatus').textContent = calibration ? 'Calibrated on this screen' : 'Calibrate once to use 24″';
+}
+// Calibration: an outline in a bank card's proportions (held upright, so it fits a phone),
+// sized by the slider until it matches a real card. Long side in CSS px.
+const cardOutline = $('cardOutline'), cardSize = $('cardSize');
+function drawCard() {
+ const long = Number(cardSize.value), k = long / CARD_MM.long;
+ cardOutline.style.width = (CARD_MM.short * k).toFixed(1) + 'px';
+ cardOutline.style.height = long.toFixed(1) + 'px';
+ cardOutline.style.borderRadius = (3.18 * k).toFixed(1) + 'px';   // ID-1 corner radius 3.18 mm
+ cardSize.style.setProperty('--fill', ((long - cardSize.min) / (cardSize.max - cardSize.min) * 100) + '%');
+}
+$('calibrateOpen').addEventListener('click', openCalibration);
+function openCalibration() {
+ // Start from the saved calibration, or from the CSS nominal 96 per inch.
+ cardSize.value = String((calibration?.cssPxPerMm ?? 96 / 25.4) * CARD_MM.long);
+ drawCard();
+ $('calibrate').hidden = false;
+ $('calibrate').scrollIntoView?.({block: 'nearest'});
+}
+cardSize.addEventListener('input', drawCard);
+$('calibrateCancel').addEventListener('click', () => { $('calibrate').hidden = true; });
+$('calibrateSave').addEventListener('click', () => {
+ calibration = calibrationFrom(Number(cardSize.value));
+ saveCalibration(calibration);
+ $('calibrate').hidden = true;
+ setDensityMode(densityMode === 'full' ? 'sharp' : densityMode);
+});
+// A different display (moved to another monitor, zoom changed) needs its own calibration.
+addEventListener('resize', () => {
+ const next = loadCalibration();
+ if ((next?.when ?? null) === (calibration?.when ?? null)) return;
+ calibration = next;
+ applyDensity();
+ showDensity();
+});
+showDensity();
+if (densityMode === 'fixed') applyDensity();
+
 $('reset').addEventListener('click', () => {
+ if (densityMode !== 'full') setDensityMode('full');
  resetSettings(shown.screen);
  applySettings(shown.screen, shown.profile, stage.renderer);
  controls.show(shown.screen, shown.profile);
@@ -175,7 +248,7 @@ function report() {
  const r = stage.renderer, i = r.info();
  return formatReport({
   appVersion: APP_VERSION, captured: new Date().toISOString(), userAgent: navigator.userAgent,
-  viewport: {width: innerWidth, height: innerHeight, dpr: devicePixelRatio || 1, pinch: window.visualViewport?.scale ?? 1, renderRatio: stage.pixelRatio},
+  viewport: {width: innerWidth, height: innerHeight, dpr: devicePixelRatio || 1, pinch: window.visualViewport?.scale ?? 1, renderRatio: stage.pixelRatio, density: {mode: densityMode, fixedWidth: FIXED_WIDTH, target: TARGET_PPI, calibration, ppi: calibration ? ppiAt(stage.pixelRatio, calibration) : null}},
   gpu: describeGPU(stage.canvas), screen: {...stage.screen, content: stage.content},
   settings: currentSettings(stage.screen), renderer: {...i, kind: stage.screen.kind, tiles: r.tileStats?.()}, samples: perf.samples, paused
  });

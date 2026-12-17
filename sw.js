@@ -3,7 +3,7 @@
  * every shipped file in ASSETS (a test checks that too). */
 'use strict';
 
-const VERSION = '0.63.1';
+const VERSION = '0.64.0';
 const CACHE_PREFIX = 'lcds-and-crts-';
 const CACHE_NAME = CACHE_PREFIX + VERSION;
 
@@ -32,6 +32,7 @@ const ASSETS = Object.freeze([
  './fonts/Inter-Regular.woff',
  // ---- App
  './app/main.js',
+ './app/density.js',
  './app/screens.js',
  './app/defaults.js',
  './app/stage.js',

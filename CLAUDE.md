@@ -63,6 +63,8 @@ Curved fills are exact at every crystal point (`vector/draw.js` EXACT_FRAG, JS t
 
 The owner's main complaint is heat. The DMG-01 LCD renderer works by 8 px tiles (README, Speed): run / ion only / still, light fields only where the shown light changed, shapes only where items changed, no redraw when unchanged, light and picture paused out of sight. Remaining cost: tiles along shape edges run while their pixel's single ion charge settles (minutes). Phones and tablets (`(pointer: coarse)`) are capped at 2 × 2 points per pixel (v0.60.0, owner-approved, `maxPoints` in `app/stage.js`). Ideas that would change pixels, not done, for the owner to decide: room-light blur at half resolution; fully pausing the panel out of sight.
 
+**Screen density test (v0.64.0, owner, 2026-12-17):** a menu in the Simulation group (`app/density.js`, `app/main.js`, `app/stage.js` `setDensity`/`setFixedWidth`): Full (default, unchanged), 381 (panel drawn 381 px wide everywhere, the owner's alternative), 24″ soft/sharp (91.79 ppi from a bank-card calibration stored per display). The owner measures endurance by hand: no automatic fallback or thermal safety net. Do not estimate viewing distance or eyesight; measure on screen or not at all.
+
 ## Open items
 
 0. Next change (owner, 2026-12-03): the Simulation group holds only Running and Reset settings; fold them into one row under the controls, with no Simulation heading.
